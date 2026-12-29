@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, RefreshCcw } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
@@ -8,6 +8,7 @@ const OTPVerification: React.FC = () => {
     const [otp, setOtp] = useState(['', '', '', '']);
     const [isLoading, setIsLoading] = useState(false);
     const [timer, setTimer] = useState(59);
+    const [devOtpHint, setDevOtpHint] = useState<string | null>(() => localStorage.getItem("signup-dev-otp"));
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
     const navigate = useNavigate();
 
@@ -83,6 +84,7 @@ const OTPVerification: React.FC = () => {
 
             // Clean up
             localStorage.removeItem("signup-user");
+            localStorage.removeItem("signup-dev-otp");
 
             navigate('/', { replace: true });
         } catch (error: any) {
@@ -104,8 +106,16 @@ const OTPVerification: React.FC = () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: storedUser.email, name: storedUser.name })
             });
-            if (res.ok) alert("New OTP sent to your email!");
-            else alert("Failed to resend OTP");
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                if (data.devOtp) {
+                    localStorage.setItem("signup-dev-otp", String(data.devOtp));
+                    setDevOtpHint(String(data.devOtp));
+                }
+                alert("New OTP sent to your email!");
+            } else {
+                alert(data.error || "Failed to resend OTP");
+            }
         } catch (e) {
             alert("Network error");
         }
@@ -116,6 +126,11 @@ const OTPVerification: React.FC = () => {
             <div className="text-center mb-8">
                 <h2 className="text-3xl font-black tracking-tighter italic text-text-heading">{t.verifyEmail.split(' ')[0]} <span className="text-primary italic">{t.verifyEmail.split(' ')[1]}</span></h2>
                 <p className="text-text-secondary mt-2 font-bold">{t.otpSentMsg}</p>
+                {devOtpHint && (
+                    <p className="mt-3 text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded-xl px-3 py-2 inline-block">
+                        Dev Mode OTP: <span className="tracking-widest font-black">{devOtpHint}</span>
+                    </p>
+                )}
             </div>
 
             <form onSubmit={handleVerify} className="space-y-8">

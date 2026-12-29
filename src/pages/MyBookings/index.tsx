@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Clock, MapPin, ChevronRight, XCircle, CheckCircle, AlertCircle, RefreshCcw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { clearUserAuth, getValidKickoUser } from '../../lib/auth';
 
 type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'REFUNDED' | 'FAILED' | 'EXPIRED' | 'PENDING_VERIFICATION';
 
@@ -26,17 +27,21 @@ const MyBookings: React.FC = () => {
     useEffect(() => {
         const fetchBookings = async () => {
             try {
-                const userStr = localStorage.getItem('kicko_user');
-                if (!userStr) {
+                const user = getValidKickoUser();
+                if (!user) {
                     setLoading(false);
                     return;
                 }
-                const user = JSON.parse(userStr);
                 const headers: any = {};
                 if (user.token) {
                     headers["Authorization"] = `Bearer ${user.token}`;
                 }
                 const res = await fetch(`http://localhost:5000/api/bookings/user/${user.id}`, { headers });
+                if (res.status === 401 || res.status === 403) {
+                    clearUserAuth();
+                    navigate('/login', { replace: true });
+                    return;
+                }
                 if (res.ok) {
                     const data = await res.json();
                     const formatted: Booking[] = data.map((b: any) => ({

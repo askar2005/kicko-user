@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, Calendar, MapPin, CheckCircle, Clock, DollarSign, ChevronLeft, ArrowRight } from 'lucide-react';
+import { clearUserAuth, getValidKickoUser } from '../../lib/auth';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
@@ -15,22 +16,27 @@ export default function MyTournamentsPage() {
       setLoading(true);
       setError(null);
 
-      const storedUser = localStorage.getItem('kicko_user');
-      if (!storedUser) {
+      const user = getValidKickoUser();
+      if (!user) {
         setLoading(false);
         setError('Please log in to view your tournament registrations.');
         return;
       }
 
       try {
-        const u = JSON.parse(storedUser);
-        const token = u.token;
+        const token = user.token;
 
         const res = await fetch(`${API_BASE_URL}/api/tournaments/my-registrations`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
+
+        if (res.status === 401 || res.status === 403) {
+          clearUserAuth();
+          navigate('/login', { replace: true });
+          return;
+        }
 
         if (res.ok) {
           const data = await res.json();

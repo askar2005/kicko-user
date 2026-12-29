@@ -12,6 +12,7 @@ const ForgotPassword: React.FC = () => {
     const [newPassword, setNewPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
     const navigate = useNavigate();
 
     const handleSendOtp = async (e: React.FormEvent) => {
@@ -26,6 +27,7 @@ const ForgotPassword: React.FC = () => {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+            setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
             setStep('reset');
         } catch (err: any) {
             setError(err.message);
@@ -97,6 +99,11 @@ const ForgotPassword: React.FC = () => {
             {step === 'reset' && (
                 <form onSubmit={handleResetPassword} className="space-y-4">
                     <p className="text-sm font-bold text-center text-text-secondary mb-4">We've sent a 4-digit code to <span className="text-text-primary">{email}</span>.</p>
+                    {devOtpHint && (
+                        <p className="text-xs font-bold text-center text-primary bg-primary/10 border border-primary/20 rounded-xl px-3 py-2">
+                            Dev Mode OTP: <span className="tracking-widest font-black">{devOtpHint}</span>
+                        </p>
+                    )}
 
                     <div className="space-y-2">
                         <label className="text-xs font-black text-text-description uppercase tracking-widest ml-1">Verification Code (OTP)</label>

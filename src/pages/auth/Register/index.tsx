@@ -43,6 +43,11 @@ const Register: React.FC = () => {
                 email,
                 password
             }));
+            if (data.devOtp) {
+                localStorage.setItem("signup-dev-otp", String(data.devOtp));
+            } else {
+                localStorage.removeItem("signup-dev-otp");
+            }
 
             navigate('/otp-verification');
         } catch (error: any) {

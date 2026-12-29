@@ -16,6 +16,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
     const [loading, setLoading] = useState(false);
     const [otpStep, setOtpStep] = useState(false);
     const [otp, setOtp] = useState(['', '', '', '']);
+    const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
     // Forgot Password states
     const [forgotStep, setForgotStep] = useState<'none' | 'email' | 'reset'>('none');
@@ -50,6 +51,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+                setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
                 setOtpStep(true);
             }
         } catch (err: any) {
@@ -105,6 +107,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+            setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
             setForgotStep('reset');
         } catch (err: any) {
             setError(err.message || 'Could not send OTP');
@@ -204,6 +207,11 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
                 ) : forgotStep === 'reset' ? (
                     <div className="p-8 space-y-5 text-center">
                         <p className="text-text-secondary text-sm">We've sent a code to <span className="font-black">{email}</span></p>
+                        {devOtpHint && (
+                            <p className="text-xs font-bold text-center text-primary bg-primary/10 border border-primary/20 rounded-xl px-3 py-2">
+                                Dev Mode OTP: <span className="tracking-widest font-black">{devOtpHint}</span>
+                            </p>
+                        )}
                         <div className="flex justify-center gap-3 mt-4">
                             {forgotOtp.map((digit, idx) => (
                                 <input
@@ -265,6 +273,11 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
                     <div className="p-8 space-y-5 text-center">
                         <h3 className="font-bold text-lg text-text-primary">Verify your Email</h3>
                         <p className="text-text-secondary text-sm">We've sent a code to <span className="font-black">{email}</span></p>
+                        {devOtpHint && (
+                            <p className="text-xs font-bold text-center text-primary bg-primary/10 border border-primary/20 rounded-xl px-3 py-2">
+                                Dev Mode OTP: <span className="tracking-widest font-black">{devOtpHint}</span>
+                            </p>
+                        )}
                         <div className="flex justify-center gap-3 mt-4">
                             {otp.map((digit, idx) => (
                                 <input
