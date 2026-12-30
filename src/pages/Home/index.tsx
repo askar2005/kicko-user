@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, MapPin, Star, Clock, Shield, Trophy, AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowRight, MapPin, Star, Clock, Shield, Trophy, AlertCircle, ExternalLink, RefreshCw, Image as ImageIcon } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { ANT_TURF_ID, apiUrl, BRAND_NAME, getTurfDetailPath, resolveUploadUrl } from '../../lib/turfConfig';
 
@@ -17,7 +17,9 @@ interface TurfOverview {
     amenities?: string;
     startingPrice?: number | null;
     operatingHours?: string | null;
-    image: string;
+    image: string | null;
+    turfCardImageUrl?: string | null;
+    turfCardUpdatedAt?: string | null;
     heroBackgroundImageUrl?: string | null;
     heroBackgroundUpdatedAt?: string | null;
     ratingAvg?: number | null;
@@ -61,19 +63,34 @@ const parseStartingPrice = (turf: any): number | null => {
 };
 
 const mapSingleTurf = (turf: any): TurfOverview => {
-    let imageUrl = 'https://images.unsplash.com/photo-1529900948633-14664539659a?w=1200&auto=format&fit=crop';
-    try {
-        if (turf.images) {
-            const parsed = typeof turf.images === 'string' ? JSON.parse(turf.images) : turf.images;
-            if (Array.isArray(parsed) && parsed.length > 0) {
-                const img = parsed[0];
+    const turfCardImageUrl = turf.turfCardImageUrl
+        ? (() => {
+            const resolved = turf.turfCardImageUrl.startsWith('/uploads')
+                ? resolveUploadUrl(turf.turfCardImageUrl)
+                : turf.turfCardImageUrl;
+            const ver = turf.turfCardUpdatedAt
+                ? new Date(turf.turfCardUpdatedAt).getTime()
+                : '';
+            return ver ? `${resolved}${resolved.includes('?') ? '&' : '?'}v=${ver}` : resolved;
+        })()
+        : null;
+
+    let imageUrl: string | null = turfCardImageUrl;
+    if (!imageUrl) {
+        try {
+            if (turf.images) {
+                const parsed = typeof turf.images === 'string' ? JSON.parse(turf.images) : turf.images;
+                if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]) {
+                    const img = String(parsed[0]);
+                    imageUrl = img.startsWith('/uploads') ? resolveUploadUrl(img) : img;
+                }
+            } else if (turf.imageUrl) {
+                const img = String(turf.imageUrl);
                 imageUrl = img.startsWith('/uploads') ? resolveUploadUrl(img) : img;
             }
-        } else if (turf.imageUrl) {
-            imageUrl = turf.imageUrl;
+        } catch (e) {
+            console.error('Failed to parse turf images in Home:', e);
         }
-    } catch (e) {
-        console.error('Failed to parse turf images in Home:', e);
     }
 
     const reviews = Array.isArray(turf.reviews) ? turf.reviews : [];
@@ -108,6 +125,8 @@ const mapSingleTurf = (turf: any): TurfOverview => {
         startingPrice: parseStartingPrice(turf),
         operatingHours: parseOperatingHours(turf.activeSlots),
         image: imageUrl,
+        turfCardImageUrl,
+        turfCardUpdatedAt: turf.turfCardUpdatedAt || null,
         heroBackgroundImageUrl,
         heroBackgroundUpdatedAt: turf.heroBackgroundUpdatedAt || null,
         ratingAvg,
@@ -122,6 +141,7 @@ const Home: React.FC = () => {
     const [loading, setLoading] = React.useState<boolean>(true);
     const [error, setError] = React.useState<boolean>(false);
     const [heroImageFailed, setHeroImageFailed] = React.useState<boolean>(false);
+    const [cardImageFailed, setCardImageFailed] = React.useState<boolean>(false);
 
     const fetchConfiguredTurf = React.useCallback(async () => {
         if (!ANT_TURF_ID) {
@@ -147,6 +167,7 @@ const Home: React.FC = () => {
             }
             setTurf(mapSingleTurf(data));
             setHeroImageFailed(false);
+            setCardImageFailed(false);
         } catch (err) {
             console.error('[ANT Turf] Error fetching turf details:', err);
             setError(true);
@@ -287,15 +308,30 @@ const Home: React.FC = () => {
                 ) : (
                     <div className="bg-white rounded-[24px] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.08)] border border-gray-100 grid grid-cols-1 lg:grid-cols-12">
                         {/* Cover Image */}
-                        <div className="lg:col-span-6 relative min-h-[300px] lg:min-h-[440px]">
-                            <img
-                                src={turf.image}
-                                alt={turf.name}
-                                className="w-full h-full object-cover"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent lg:hidden" />
+                        <div className="lg:col-span-6 relative min-h-[300px] lg:min-h-[440px] bg-gray-100">
+                            {turf.image && !cardImageFailed ? (
+                                <>
+                                    <img
+                                        src={turf.image}
+                                        alt={turf.name}
+                                        onError={() => setCardImageFailed(true)}
+                                        className="w-full h-full object-cover object-center"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent lg:hidden" />
+                                </>
+                            ) : (
+                                <div className="w-full h-full min-h-[300px] lg:min-h-[440px] flex flex-col items-center justify-center bg-gradient-to-br from-emerald-50 via-gray-50 to-emerald-100/60 text-center px-6">
+                                    <div className="w-16 h-16 rounded-2xl bg-white shadow-sm border border-emerald-100 flex items-center justify-center mb-3">
+                                        <ImageIcon size={28} className="text-emerald-600" />
+                                    </div>
+                                    <p className="text-sm font-black text-text-heading">{turf.name}</p>
+                                    <p className="text-xs font-semibold text-text-secondary mt-1">
+                                        Turf venue photo not uploaded yet
+                                    </p>
+                                </div>
+                            )}
                             {turf.startingPrice !== null && (
-                                <div className="absolute top-5 left-5 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md shadow-md text-text-heading font-black text-sm">
+                                <div className="absolute top-5 left-5 z-10 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md shadow-md text-text-heading font-black text-sm">
                                     Starting from <span className="text-primary">₹{turf.startingPrice}</span>/hr
                                 </div>
                             )}
