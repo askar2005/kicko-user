@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Star, MapPin, Clock, Shield, Wifi, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Timer, AlertCircle, RefreshCw } from 'lucide-react';
+import { Star, MapPin, Clock, Shield, Wifi, Calendar as CalendarIcon, ChevronLeft, Timer, AlertCircle, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import AuthModal from '../../components/auth/AuthModal';
+import TurfGalleryCarousel from '../../components/TurfGalleryCarousel';
 import { ANT_TURF_ID, apiUrl, BRAND_NAME, isAllowedTurfId, resolveUploadUrl } from '../../lib/turfConfig';
 import { classifyFrontendSlotTime, getIstDateString, getNowWithServerOffset } from '../../lib/istTime';
 
@@ -46,7 +47,6 @@ const TurfDetail: React.FC = () => {
     const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
     const [slotTimers, setSlotTimers] = useState<{ [key: string]: number }>({});
     const [slotNotice, setSlotNotice] = useState<string | null>(null);
-    const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
     const [turf, setTurf] = useState<any>(null);
@@ -95,18 +95,32 @@ const TurfDetail: React.FC = () => {
                 }
 
                 if (turfData) {
-                    let parsedImages = [];
+                    let parsedImages: string[] = [];
                     try {
                         if (turfData.images) {
-                            parsedImages = typeof turfData.images === 'string' ? JSON.parse(turfData.images) : turfData.images;
+                            const raw = typeof turfData.images === 'string' ? JSON.parse(turfData.images) : turfData.images;
+                            if (Array.isArray(raw)) {
+                                parsedImages = raw
+                                    .map((img: any) => String(img || '').trim())
+                                    .filter((img: string) => Boolean(img) && !img.startsWith('blob:'));
+                            }
                         }
                     } catch (e) {
                         console.error("Failed to parse images in TurfDetail", e);
                     }
-                    if (!Array.isArray(parsedImages) || parsedImages.length === 0) {
-                        parsedImages = turfData.imageUrl ? [turfData.imageUrl] : ['https://images.unsplash.com/photo-1529900948633-14664539659a?w=1200&auto=format&fit=crop'];
+                    if (parsedImages.length === 0 && turfData.imageUrl) {
+                        parsedImages = [String(turfData.imageUrl)];
                     }
-                    parsedImages = parsedImages.map((img: string) => img.startsWith('/uploads') ? resolveUploadUrl(img) : img);
+                    const galleryVersion = turfData.updatedAt
+                        ? new Date(turfData.updatedAt).getTime()
+                        : '';
+                    parsedImages = parsedImages.map((img: string) => {
+                        const resolved = img.startsWith('/uploads') ? resolveUploadUrl(img) : img;
+                        if (img.startsWith('/uploads') && galleryVersion) {
+                            return `${resolved}${resolved.includes('?') ? '&' : '?'}v=${galleryVersion}`;
+                        }
+                        return resolved;
+                    });
 
                     let parsedSlotPrices: Record<string, number> = {};
                     try {
@@ -161,7 +175,7 @@ const TurfDetail: React.FC = () => {
                     rating: 4.8,
                     reviews: 124,
                     description: 'Start backend to see real DB data.',
-                    images: ['https://images.unsplash.com/photo-1529900948633-14664539659a?w=1200&auto=format&fit=crop'],
+                    images: [],
                     slotPrices: {},
                     activeSlots: SLOT_TIMES,
                     amenities: []
@@ -586,40 +600,7 @@ const TurfDetail: React.FC = () => {
                     {/* Left Content - Images & Info */}
                     <div className="lg:col-span-2 space-y-8">
                         {/* Image Carousel */}
-                        <div className="relative h-[400px] md:h-[500px] rounded-[16px] overflow-hidden group shadow-[0_10px_25px_rgba(0,0,0,0.08)]">
-                            <img
-                                src={turf.images[activeImageIndex]}
-                                className="w-full h-full object-cover transition-all duration-500"
-                                alt={turf.name}
-                            />
-
-                            {/* Carousel Controls */}
-                            <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 flex justify-between opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button
-                                    onClick={() => setActiveImageIndex(prev => (prev > 0 ? prev - 1 : turf.images.length - 1))}
-                                    className="w-12 h-12 rounded-full glass flex items-center justify-center hover:bg-white/20 transition-all"
-                                >
-                                    <ChevronLeft size={24} />
-                                </button>
-                                <button
-                                    onClick={() => setActiveImageIndex(prev => (prev < turf.images.length - 1 ? prev + 1 : 0))}
-                                    className="w-12 h-12 rounded-full glass flex items-center justify-center hover:bg-white/20 transition-all"
-                                >
-                                    <ChevronRight size={24} />
-                                </button>
-                            </div>
-
-                            {/* Carousel Indicators */}
-                            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex space-x-2">
-                                {turf.images.map((_: any, idx: number) => (
-                                    <button
-                                        key={idx}
-                                        onClick={() => setActiveImageIndex(idx)}
-                                        className={`w-2 h-2 rounded-full transition-all ${idx === activeImageIndex ? 'w-8 bg-primary' : 'bg-white/40'}`}
-                                    />
-                                ))}
-                            </div>
-                        </div>
+                        <TurfGalleryCarousel images={turf.images || []} alt={turf.name || BRAND_NAME} />
 
                         {/* Turf Info */}
                         <div>
