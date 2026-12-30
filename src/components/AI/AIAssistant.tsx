@@ -1,6 +1,7 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MessageSquare, X, Send, Bot, Sparkles } from 'lucide-react';
+import { ANT_TURF_ID, API_BASE_URL, BRAND_NAME } from '../../lib/turfConfig';
 
 interface Message {
     id: string;
@@ -14,33 +15,32 @@ const AIAssistant: React.FC = () => {
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputText, setInputText] = useState('');
-    const [turfs, setTurfs] = useState<any[]>([]);
+    const [turf, setTurf] = useState<any | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const shouldHideAssistant = ['/checkout', '/payment-options', '/payment-success'].includes(location.pathname);
 
-    // Fetch approved turfs for AI to recommend
     useEffect(() => {
-        const fetchTurfs = async () => {
+        if (!ANT_TURF_ID) return;
+        const fetchTurf = async () => {
             try {
-                const res = await fetch('http://localhost:5000/api/turfs?status=APPROVED');
+                const res = await fetch(`${API_BASE_URL}/api/turfs/${ANT_TURF_ID}`);
                 if (res.ok) {
                     const data = await res.json();
-                    setTurfs(data);
+                    setTurf(data);
                 }
             } catch (e) {
-                console.error('AI could not fetch turfs', e);
+                console.error('Assistant could not fetch turf details', e);
             }
         };
-        fetchTurfs();
+        fetchTurf();
     }, []);
 
-    // Initial greeting
     useEffect(() => {
         if (isOpen && messages.length === 0) {
             setMessages([
                 {
                     id: Date.now().toString(),
-                    text: "Vanakkam nanba! Naan dhaan KickoBot. Virudhunagar district la best turf theda naan ready! Enna area la play panna poringa? (e.g., Sivakasi, Rajapalayam, Aruppukkottai)",
+                    text: `Hello! Welcome to ${BRAND_NAME}. Ask me about slot timings, pricing, location, facilities, or how to book online!`,
                     sender: 'ai',
                 }
             ]);
@@ -71,142 +71,136 @@ const AIAssistant: React.FC = () => {
             setMessages(prev =>
                 prev.map(msg => msg.id === aiTypingMsgId ? { ...msg, text: aiResponse, isTyping: false } : msg)
             );
-        }, 600);
-    };
-
-    const getTurfRating = (turf: any) => {
-        if (!turf.reviews || turf.reviews.length === 0) return 0;
-        const total = turf.reviews.reduce((acc: number, r: any) => acc + r.rating, 0);
-        return total / turf.reviews.length;
+        }, 500);
     };
 
     const generateAIResponse = (input: string): string => {
         const lowerInput = input.toLowerCase();
-        const virudhunagarCities = ['virudhunagar', 'sivakasi', 'rajapalayam', 'aruppukkottai', 'sattur', 'srivilliputhur', 'kariapatti', 'vathirairuppu', 'thiruthangal', 'seithur'];
-        let detectedCity = virudhunagarCities.find(c => lowerInput.includes(c));
 
-        if (!detectedCity) {
-            const foundTurfLoc = turfs.find(t => lowerInput.includes(t.location.toLowerCase().split(',')[0]));
-            if (foundTurfLoc) detectedCity = foundTurfLoc.location.toLowerCase().split(',')[0];
-        }
-
-        if (detectedCity) {
-            const cityTurfs = turfs.filter(t => t.location.toLowerCase().includes(detectedCity!));
-
-            if (cityTurfs.length > 0) {
-                const highestRated = cityTurfs.reduce((prev, current) => {
-                    return (getTurfRating(prev) > getTurfRating(current)) ? prev : current;
-                });
-
-                const rating = getTurfRating(highestRated);
-                const ratingStr = rating > 0 ? `${rating.toFixed(1)}/5` : '(Pudhu turf, innum rating varala!)';
-
-                return `Semma! ${detectedCity.charAt(0).toUpperCase() + detectedCity.slice(1)} area la oru top turf irukku nanba. **${highestRated.name}** dhaan adhu!<br><br>**Turf Details:**<br>Location: ${highestRated.location}<br>Price: Rs.${highestRated.pricePerHour}/hr<br>Rating: ${ratingStr}<br><br>Kandippa poi vilaiyadu, mass ah irukkum!`;
-            } else {
-                return `Acho! ${detectedCity.charAt(0).toUpperCase() + detectedCity.slice(1)} la innum namma Kicko turf varala nanba. Seekiram kondu vandhuduvom! Vera area try pandriya?`;
+        if (lowerInput.includes('price') || lowerInput.includes('rate') || lowerInput.includes('cost') || lowerInput.includes('fee')) {
+            if (turf?.pricePerHour) {
+                return `Slots at ${turf.name || BRAND_NAME} start from Rs.${turf.pricePerHour}/hr (dynamic slot pricing may vary by time). Click "Book Now" to view exact prices for each slot.`;
             }
+            return `Open the ${BRAND_NAME} booking page to view live pricing for each available time slot.`;
         }
 
-        if (lowerInput.includes('cheap') || lowerInput.includes('budget') || lowerInput.includes('kammi')) {
-            if (turfs.length === 0) return 'En database empty ah irukku boss... Admin innum turfs add pannalaya?';
-            const cheapest = [...turfs].sort((a, b) => a.pricePerHour - b.pricePerHour)[0];
-            return `Budget la thedriya? Kavalaye venam! **${cheapest.name}** in ${cheapest.location} is perfect for you. Price just Rs.${cheapest.pricePerHour}/hr thaan!`;
+        if (lowerInput.includes('location') || lowerInput.includes('address') || lowerInput.includes('where') || lowerInput.includes('map')) {
+            const address = [turf?.location, turf?.area, turf?.city].filter(Boolean).join(', ');
+            if (address) {
+                return `${turf?.name || BRAND_NAME} is located at: ${address}.`;
+            }
+            return `Visit the ${BRAND_NAME} details page for location details.`;
         }
 
-        if (lowerInput.includes('best') || lowerInput.includes('good') || lowerInput.includes('top') || lowerInput.includes('super')) {
-            if (turfs.length === 0) return 'Ippo entha turfs um illaye... Konjam wait pannunga.';
-            return `Best turf venuma? Ithu dhaan namma Virudhunagar district oda top choice! **${turfs[0].name}** - condition vera level la irukkum. Book it before it's gone!`;
+        if (lowerInput.includes('facilit') || lowerInput.includes('amenit') || lowerInput.includes('sport') || lowerInput.includes('parking')) {
+            const parts: string[] = [];
+            if (turf?.sportType) parts.push(`Sports: ${turf.sportType}`);
+            if (turf?.amenities) parts.push(`Facilities: ${turf.amenities}`);
+            if (parts.length > 0) {
+                return `${turf?.name || BRAND_NAME} offers — ${parts.join(' | ')}.`;
+            }
+            return `Check the ${BRAND_NAME} overview or details page for available sports and amenities.`;
         }
 
-        const fallbacks = [
-            'Puriyala nanba! Enakku Sivakasi, Rajapalayam, Virudhunagar nu unga area pera sonna thaan puriyum. Try again!',
-            'Football aadi evlo naal aachu? Enna area la turf thedringa nu sollunga, udane details tharren!',
-            'Yow, naan oru paavamana bot ya. Tanglish la simple ah unga city name mattum type pannunga paarpom!',
-            'Beep boop! Entha area nu marupadiyum sollunga?'
-        ];
-        return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+        if (lowerInput.includes('book') || lowerInput.includes('slot') || lowerInput.includes('time') || lowerInput.includes('available')) {
+            return `You can check live slot availability and book directly by clicking "Book Now" on the homepage or visiting the ${BRAND_NAME} details page.`;
+        }
+
+        if (lowerInput.includes('pay') || lowerInput.includes('upi') || lowerInput.includes('card') || lowerInput.includes('razorpay')) {
+            return `We support UPI, Cards, and Netbanking via Razorpay for instant booking confirmation at ${BRAND_NAME}.`;
+        }
+
+        return `I can help you with ${BRAND_NAME} slot availability, pricing, location, facilities, tournaments, and payments. What would you like to know?`;
     };
 
-    if (shouldHideAssistant) return null;
+    if (shouldHideAssistant) {
+        return null;
+    }
 
     return (
-        <div className="fixed bottom-6 right-4 sm:right-6 left-4 sm:left-auto z-50 flex flex-col items-end pointer-events-none">
-            {/* Chat Window */}
+        <div className="fixed bottom-6 right-6 z-50">
+            {!isOpen && (
+                <button
+                    onClick={() => setIsOpen(true)}
+                    className="w-16 h-16 bg-primary text-black rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all group border-4 border-white"
+                    title={`Chat with ${BRAND_NAME} Support`}
+                >
+                    <MessageSquare size={28} className="group-hover:rotate-12 transition-transform" />
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-black rounded-full flex items-center justify-center">
+                        <Sparkles size={10} className="text-primary animate-pulse" />
+                    </span>
+                </button>
+            )}
+
             {isOpen && (
-                <div className="mb-4 w-full sm:w-96 bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-200 animate-fade-in-up flex flex-col h-[min(500px,calc(100vh-8rem))] pointer-events-auto">
-                    {/* Header */}
-                    <div className="bg-primary p-4 flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                            <div className="bg-white p-2 rounded-full">
-                                <Bot size={20} className="text-primary" />
+                <div className="w-80 md:w-96 h-[500px] bg-white rounded-[24px] shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-fade-in-up">
+                    <div className="bg-primary p-5 flex items-center justify-between border-b border-primary-dark/10">
+                        <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center">
+                                <Bot size={22} className="text-primary" />
                             </div>
                             <div>
-                                <h3 className="font-black italic text-black">KickoBot AI</h3>
-                                <p className="text-xs font-bold text-black/70 flex items-center">
-                                    <Sparkles size={10} className="mr-1" /> Very Fast & Curious
-                                </p>
+                                <h3 className="font-black italic text-black">{BRAND_NAME} Support</h3>
+                                <div className="flex items-center space-x-1.5">
+                                    <span className="w-2 h-2 bg-green-900 rounded-full animate-pulse" />
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-black/80">Online</span>
+                                </div>
                             </div>
                         </div>
                         <button
                             onClick={() => setIsOpen(false)}
-                            className="p-2 bg-black/10 hover:bg-black/20 rounded-full transition-colors"
+                            className="p-2 bg-black/10 hover:bg-black/20 rounded-full transition-colors text-black"
                         >
-                            <X size={16} className="text-black" />
+                            <X size={20} />
                         </button>
                     </div>
 
-                    {/* Messages Area */}
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50">
                         {messages.map((msg) => (
                             <div
                                 key={msg.id}
                                 className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                             >
                                 <div
-                                    className={`max-w-[80%] rounded-2xl p-3 text-sm font-medium ${msg.sender === 'user'
-                                        ? 'bg-black text-white rounded-tr-sm'
-                                        : 'bg-white border border-gray-100 text-gray-800 rounded-tl-sm shadow-sm'
-                                        }`}
-                                    dangerouslySetInnerHTML={{ __html: msg.text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }}
-                                />
+                                    className={`max-w-[85%] rounded-[18px] px-4 py-3 text-sm font-medium shadow-sm leading-relaxed ${
+                                        msg.sender === 'user'
+                                            ? 'bg-primary text-black font-bold rounded-br-none'
+                                            : 'bg-white text-text-primary border border-gray-100 rounded-bl-none'
+                                    }`}
+                                >
+                                    {msg.isTyping ? (
+                                        <div className="flex space-x-1 py-1">
+                                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
+                                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-100" />
+                                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-200" />
+                                        </div>
+                                    ) : (
+                                        <div>{msg.text}</div>
+                                    )}
+                                </div>
                             </div>
                         ))}
                         <div ref={messagesEndRef} />
                     </div>
 
-                    {/* Input Area */}
-                    <div className="p-4 bg-white border-t border-gray-100">
-                        <form
-                            onSubmit={(e) => { e.preventDefault(); handleSend(); }}
-                            className="flex items-center space-x-2"
+                    <div className="p-4 bg-white border-t border-gray-100 flex items-center space-x-2">
+                        <input
+                            type="text"
+                            value={inputText}
+                            onChange={(e) => setInputText(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                            placeholder={`Ask about ${BRAND_NAME}...`}
+                            className="flex-1 bg-gray-50 border border-gray-100 rounded-full px-4 py-2.5 text-sm outline-none focus:border-primary font-bold text-text-primary"
+                        />
+                        <button
+                            onClick={handleSend}
+                            disabled={!inputText.trim()}
+                            className="w-10 h-10 bg-primary hover:bg-primary-dark text-black rounded-full flex items-center justify-center transition-all disabled:opacity-50"
                         >
-                            <input
-                                type="text"
-                                value={inputText}
-                                onChange={(e) => setInputText(e.target.value)}
-                                placeholder="Ask me anything..."
-                                className="flex-1 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 text-sm focus:outline-none focus:border-primary font-medium"
-                            />
-                            <button
-                                type="submit"
-                                disabled={!inputText.trim()}
-                                className="p-2 bg-primary text-black rounded-full hover:bg-primary-dark disabled:opacity-50 transition-colors"
-                            >
-                                <Send size={18} />
-                            </button>
-                        </form>
+                            <Send size={18} />
+                        </button>
                     </div>
                 </div>
-            )}
-
-            {/* Toggle Button */}
-            {!isOpen && (
-                <button
-                    onClick={() => setIsOpen(true)}
-                    className="w-14 h-14 bg-primary text-black rounded-full shadow-lg flex items-center justify-center hover:scale-105 transition-transform animate-bounce-slow border-2 border-white pointer-events-auto"
-                >
-                    <MessageSquare size={24} />
-                </button>
             )}
         </div>
     );

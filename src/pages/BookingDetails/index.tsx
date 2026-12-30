@@ -16,6 +16,7 @@ import {
 import { motion } from 'framer-motion';
 import { jsPDF } from 'jspdf';
 import { useTranslation } from '../../hooks/useTranslation';
+import { ANT_TURF_ID, apiUrl, BRAND_NAME } from '../../lib/turfConfig';
 
 const BookingDetails: React.FC = () => {
     const t = useTranslation();
@@ -28,9 +29,13 @@ const BookingDetails: React.FC = () => {
     useEffect(() => {
         const fetchBooking = async () => {
             try {
-                const res = await fetch(`http://localhost:5000/api/bookings/${bookingId}`);
+                const res = await fetch(apiUrl(`/api/bookings/${bookingId}`));
                 if (res.ok) {
                     const data = await res.json();
+                    if (ANT_TURF_ID && data.turfId !== ANT_TURF_ID) {
+                        setBooking(null);
+                        return;
+                    }
                     setBooking({
                         id: data.id,
                         turfName: data.turf?.name || 'Unknown Turf',
@@ -65,7 +70,7 @@ const BookingDetails: React.FC = () => {
         // Header
         doc.setFontSize(22);
         doc.setTextColor(34, 197, 94); // Primary Green
-        doc.text('KICKO', 20, 20);
+        doc.text(BRAND_NAME.toUpperCase(), 20, 20);
         doc.setFontSize(10);
         doc.setTextColor(100);
         doc.text('Turf Booking Receipt', 20, 26);
@@ -117,10 +122,10 @@ const BookingDetails: React.FC = () => {
         // Footer
         doc.setFontSize(10);
         doc.setTextColor(150);
-        doc.text('Thank you for booking with KICKO!', 20, 150);
+        doc.text(`Thank you for booking with ${BRAND_NAME}!`, 20, 150);
         doc.text('Please arrive 15 minutes before your slot.', 20, 156);
 
-        doc.save(`KICKO_Receipt_${booking.id}.pdf`);
+        doc.save(`${BRAND_NAME.replace(/\s+/g, '_')}_Receipt_${booking.id}.pdf`);
     };
 
     if (loading) {

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from '../../hooks/useTranslation';
+import { apiUrl, BRAND_NAME } from '../../lib/turfConfig';
 
 type RazorpaySuccessResponse = {
   razorpay_order_id: string;
@@ -153,7 +154,7 @@ const PaymentOptions: React.FC = () => {
         throw new Error('Missing booking details. Please go back and select a turf and slots again.');
       }
 
-      const orderRes = await fetch('http://localhost:5000/api/payments/create-order', {
+      const orderRes = await fetch(apiUrl('/api/payments/create-order'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -209,7 +210,7 @@ const PaymentOptions: React.FC = () => {
         key: orderData.keyId,
         amount: orderData.order.amount,
         currency: orderData.order.currency || 'INR',
-        name: 'Kicko Turf Booking',
+        name: `${BRAND_NAME} Booking`,
         description: `${turfName} booking`,
         order_id: orderData.order.id,
         prefill: {
@@ -227,7 +228,7 @@ const PaymentOptions: React.FC = () => {
         },
         handler: async (response: RazorpaySuccessResponse) => {
           try {
-            const verifyRes = await fetch('http://localhost:5000/api/payments/verify-payment', {
+            const verifyRes = await fetch(apiUrl('/api/payments/verify-payment'), {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',

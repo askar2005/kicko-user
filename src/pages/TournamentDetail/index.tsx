@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { MapPin, Award, ChevronLeft, Phone, FileText, AlertCircle, Clock } from 'lucide-react';
 import TournamentRegisterModal from '../TournamentRegisterModal';
-
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+import { ANT_TURF_ID, API_BASE_URL, BRAND_NAME } from '../../lib/turfConfig';
 
 export default function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,7 +22,12 @@ export default function TournamentDetailPage() {
       const res = await fetch(`${API_BASE_URL}/api/tournaments/${id}`);
       if (res.ok) {
         const data = await res.json();
-        setTournament(data);
+        if (ANT_TURF_ID && data.turfId !== ANT_TURF_ID) {
+          setError(`Tournament not found at ${BRAND_NAME}`);
+          setTournament(null);
+        } else {
+          setTournament(data);
+        }
       } else {
         const errData = await res.json();
         setError(errData.error || 'Tournament not found');

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { apiUrl } from '../../../lib/turfConfig';
 
 const Register: React.FC = () => {
     const t = useTranslation();
@@ -14,6 +15,7 @@ const Register: React.FC = () => {
 
     const handleSignup = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
 
         if (!name || !email || !password) {
             alert("Please fill all fields");
@@ -28,14 +30,16 @@ const Register: React.FC = () => {
         setIsLoading(true);
 
         try {
-            const res = await fetch("http://localhost:5000/api/auth/send-otp", {
+            const res = await fetch(apiUrl('/api/auth/send-otp'), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, name })
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
 
-            if (!res.ok) throw new Error(data.error || "Failed to send OTP");
+            if (!res.ok) {
+                throw new Error(res.status >= 500 ? 'Unable to send the verification code. Please try again.' : (data.error || 'Unable to send the verification code. Please try again.'));
+            }
 
             // Store user details for when OTP verification passes
             localStorage.setItem("signup-user", JSON.stringify({

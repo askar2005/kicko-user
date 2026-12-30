@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, RefreshCcw } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { apiUrl } from '../../../lib/turfConfig';
 
 const OTPVerification: React.FC = () => {
     const t = useTranslation();
@@ -54,7 +55,7 @@ const OTPVerification: React.FC = () => {
             const storedUser = JSON.parse(storedUserStr);
 
             // 1. Verify OTP
-            const verifyRes = await fetch("http://localhost:5000/api/auth/verify-otp", {
+            const verifyRes = await fetch(apiUrl('/api/auth/verify-otp'), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: storedUser.email, otp: enteredOtp })
@@ -64,7 +65,7 @@ const OTPVerification: React.FC = () => {
             if (!verifyRes.ok) throw new Error(verifyData.error || "Failed to verify OTP");
 
             // 2. Register User in Database
-            const regRes = await fetch("http://localhost:5000/api/auth/register", {
+            const regRes = await fetch(apiUrl('/api/auth/register'), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -101,7 +102,7 @@ const OTPVerification: React.FC = () => {
         const storedUser = JSON.parse(storedUserStr);
 
         try {
-            const res = await fetch("http://localhost:5000/api/auth/send-otp", {
+            const res = await fetch(apiUrl('/api/auth/send-otp'), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: storedUser.email, name: storedUser.name })

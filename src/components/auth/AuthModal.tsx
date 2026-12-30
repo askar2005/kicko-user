@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Mail, Lock, User, ArrowRight } from 'lucide-react';
+import { apiUrl, BRAND_NAME } from '../../lib/turfConfig';
 
 interface AuthModalProps {
     isOpen: boolean;
@@ -27,35 +28,39 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (loading) return;
         setError('');
         setLoading(true);
 
         try {
             if (isLogin) {
-                const res = await fetch('http://localhost:5000/api/auth/login', {
+                const res = await fetch(apiUrl('/api/auth/login'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password }),
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error || 'Authentication failed');
                 localStorage.setItem('kicko_user', JSON.stringify(data));
                 onSuccess(data);
                 onClose();
             } else {
                 // Register: Send OTP
-                const res = await fetch('http://localhost:5000/api/auth/send-otp', {
+                const res = await fetch(apiUrl('/api/auth/send-otp'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, name }),
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(res.status >= 500 ? 'Unable to send the verification code. Please try again.' : (data.error || 'Unable to send the verification code. Please try again.'));
+                }
                 setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
                 setOtpStep(true);
             }
         } catch (err: any) {
-            setError(err.message || 'Could not connect to server.');
+            console.error('[AuthModal] Submit error:', err);
+            setError(err.message || 'Unable to connect to the server. Please try again shortly.');
         } finally {
             setLoading(false);
         }
@@ -66,7 +71,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
         setLoading(true);
         try {
             const enteredOtp = otp.join('');
-            const verifyRes = await fetch('http://localhost:5000/api/auth/verify-otp', {
+            const verifyRes = await fetch(apiUrl('/api/auth/verify-otp'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, otp: enteredOtp }),
@@ -74,7 +79,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
             const verifyData = await verifyRes.json();
             if (!verifyRes.ok) throw new Error(verifyData.error || 'Invalid OTP');
 
-            const regRes = await fetch('http://localhost:5000/api/auth/register', {
+            const regRes = await fetch(apiUrl('/api/auth/register'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name, email, password }),
@@ -98,19 +103,24 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
             setError('Please enter your email');
             return;
         }
+        if (loading) return;
+        setError('');
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:5000/api/auth/forgot-password/send-otp', {
+            const res = await fetch(apiUrl('/api/auth/forgot-password/send-otp'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, role: 'customer' }),
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(res.status >= 500 ? 'Unable to send the verification code. Please try again.' : (data.error || 'Unable to send the verification code. Please try again.'));
+            }
             setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
             setForgotStep('reset');
         } catch (err: any) {
-            setError(err.message || 'Could not send OTP');
+            console.error('[AuthModal] Forgot OTP error:', err);
+            setError(err.message || 'Unable to connect to the server. Please try again shortly.');
         } finally {
             setLoading(false);
         }
@@ -125,7 +135,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
         }
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:5000/api/auth/forgot-password/reset', {
+            const res = await fetch(apiUrl('/api/auth/forgot-password/reset'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, otp: enteredOtp, newPassword, role: 'customer' }),
@@ -157,7 +167,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
                         <X size={20} className="text-black" />
                     </button>
                     <h2 className="text-3xl font-black italic tracking-tighter text-black uppercase">
-                        {forgotStep !== 'none' ? 'Reset Password' : (isLogin ? 'Welcome Back!' : 'Join Kicko')}
+                        {forgotStep !== 'none' ? 'Reset Password' : (isLogin ? 'Welcome Back!' : `Join ${BRAND_NAME}`)}
                     </h2>
                     <p className="text-black/80 font-bold mt-1">
                         {forgotStep === 'email' ? 'Enter your email to receive a reset code' :

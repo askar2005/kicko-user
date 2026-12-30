@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Share2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Modal } from './SettingsModals';
 import { useTranslation } from '../hooks/useTranslation';
+import { BRAND_NAME } from '../lib/turfConfig';
 
 interface QRPaymentModalProps {
     isOpen: boolean;
@@ -24,12 +25,12 @@ const QRPaymentModal: React.FC<QRPaymentModalProps> = ({
     onConfirm
 }) => {
     const t = useTranslation();
-    const upiLink = `upi://pay?pa=merchant@upi&pn=KickoTurfBooking&am=${amount}&cu=INR`;
+    const upiLink = `upi://pay?pa=merchant@upi&pn=${encodeURIComponent(BRAND_NAME)}&am=${amount}&cu=INR`;
     
     const handleWhatsAppShare = () => {
         const message = `Hello,
 
-Here is your payment link for Kicko Turf Booking.
+Here is your payment link for ${BRAND_NAME} Booking.
 
 Turf: ${turfName}
 Date: ${new Date(date).toLocaleDateString()}

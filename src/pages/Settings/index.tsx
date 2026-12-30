@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Settings as SettingsIcon, Mail, Phone, ShieldCheck, FileText, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { BRAND_NAME } from '../../lib/turfConfig';
 
 const Settings: React.FC = () => {
     const navigate = useNavigate();
@@ -85,7 +86,7 @@ const Settings: React.FC = () => {
                                 <ChevronRight size={18} className="text-text-secondary group-open:rotate-90 transition-transform" />
                             </summary>
                             <div className="p-4 pt-0 text-sm text-text-secondary font-bold leading-relaxed border-t border-gray-100 bg-white">
-                                By using Kicko, you agree to abide by the turf rules. You are responsible for any damages caused to the turf during your booked time slot. Kicko acts as a platform to connect you with turf owners.
+                                By using {BRAND_NAME}, you agree to abide by the turf rules. You are responsible for any damages caused to the turf during your booked time slot.
                             </div>
                         </details>
 

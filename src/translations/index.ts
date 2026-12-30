@@ -14,10 +14,10 @@ export const translations = {
         searchPlaceholder: "Search for turfs, matches...",
         allTurfs: "All Turfs",
         liveBooking: "Live Booking Available",
-        heroTitleStart: "Book Your ",
-        heroTitleHighlight: "Perfect Pitch",
-        heroTitleEnd: " in Seconds",
-        heroSubtitle: "Find and reserve premium sports turfs near you. Join the elite community of sports enthusiasts.",
+        heroTitleStart: "Your Game. Your Arena. ",
+        heroTitleHighlight: "ANT Turf.",
+        heroTitleEnd: "",
+        heroSubtitle: "Experience your next game at ANT Turf. Check live availability, reserve your favourite time slot, and book online in seconds.",
         selectLocation: "Select Location",
         detecting: "Detecting...",
         useCurrentLocation: "Use My Current Location",
@@ -155,7 +155,7 @@ export const translations = {
         
         // Static Pages
         aboutUsLabel: "About Us",
-        aboutKICKODesc: "KICKO is India's leading sports platform, dedicated to bringing premium sports facilities closer to every enthusiast. Whether you're a weekend warrior or a professional athlete, our mission is to make sports booking seamless, instant, and hassle-free.",
+        aboutKICKODesc: "ANT Turf is a dedicated sports arena designed to deliver a seamless, instant, and hassle-free turf booking experience. Check live slot availability, reserve your preferred time, and get on the pitch in seconds.",
         ourVision: "Our Vision",
         ourVisionDesc: "To build a world where finding a place to play is as easy as putting on your shoes.",
         ourValues: "Our Values",
@@ -167,7 +167,7 @@ export const translations = {
         useOfInfo: "2. Use of Information",
         useOfInfoDesc: "We use the information we collect to provide, maintain, and improve our services, including processing bookings and transaction notifications.",
         termsConditionsLabel: "Terms & Conditions",
-        welcomeKICKO: "Welcome to KICKO. By using our platform, you agree to these terms.",
+        welcomeKICKO: "Welcome to ANT Turf. By using our platform, you agree to these terms.",
         bookingRules: "1. Booking Rules",
         bookingRulesDesc: "All bookings are subject to availability and the specific rules of the turf facility owner.",
         cancellationPolicyLabel: "2. Cancellation Policy",
@@ -184,7 +184,7 @@ export const translations = {
         createAccount: "Create Account",
         getStarted: "Get Started",
         joinCommunityDesc: "Join our community of sports enthusiasts",
-        joinKICKODesc: "Join KICKO and start booking today",
+        joinKICKODesc: "Join ANT Turf and start booking today",
         fullName: "Full Name",
         phoneNumber: "Phone Number",
         alreadyHaveAccount: "Already have an account?",
@@ -250,7 +250,7 @@ export const translations = {
         passwordsNotMatch: "Passwords don't match",
         
         // Footer & Layout
-        builtForSports: "Built for world-class sports experiences.",
+        builtForSports: "All rights reserved.",
 
         // Location-specific Turfs
         turfsAroundYourLocationStart: "Turfs Around ",
@@ -271,10 +271,10 @@ export const translations = {
         searchPlaceholder: "மைதானத்தைத் தேடுங்கள்...",
         allTurfs: "அனைத்து மைதானங்கள்",
         liveBooking: "நேரடி முன்பதிவு கிடைக்கிறது",
-        heroTitleStart: "சில விநாடிகளில் உங்கள் ",
-        heroTitleHighlight: "சரியான மைதானத்தை",
-        heroTitleEnd: " முன்பதிவு செய்யுங்கள்",
-        heroSubtitle: "உங்கள் அருகிலுள்ள சிறந்த மைதானங்களைத் தேடி முன்பதிவு செய்யுங்கள். விளையாட்டு ஆர்வலர்களின் உயரடுக்கு சமூகத்தில் சேருங்கள்.",
+        heroTitleStart: "உங்கள் விளையாட்டு. உங்கள் மைதானம். ",
+        heroTitleHighlight: "ANT Turf.",
+        heroTitleEnd: "",
+        heroSubtitle: "ANT Turf-ல் உங்கள் அடுத்த விளையாட்டை அனுபவியுங்கள். நேரடி slot நிலையைப் பார்த்து சில விநாடிகளில் ஆன்லைனில் முன்பதிவு செய்யுங்கள்.",
         selectLocation: "இடத்தைத் தேர்வுசெய்க",
         detecting: "கண்டறியப்படுகிறது...",
         useCurrentLocation: "எனது தற்போதைய இடத்தைப் பயன்படுத்தவும்",
@@ -412,7 +412,7 @@ export const translations = {
         
         // Static Pages
         aboutUsLabel: "எங்களைப் பற்றி",
-        aboutKICKODesc: "KICKO இந்தியாவின் முன்னணி விளையாட்டு தளமாகும், ஒவ்வொரு ஆர்வலர்களுக்கும் பிரீமியம் விளையாட்டு வசதிகளை நெருக்கமாக கொண்டு வருவதற்கு அர்ப்பணிக்கக்கப்பட்டுள்ளது. நீங்கள் வார இறுதி போர்வீரராக இருந்தாலும் அல்லது தொழில்முறை தடகள வீரராக இருந்தாலும், விளையாட்டு முன்பதிவை தடையற்றதாகவும், உடனடியானதாகவும், தொந்தர இல்லாததாகவும் மாற்றுவதே எங்கள் நோக்கம்.",
+        aboutKICKODesc: "ANT Turf விளையாட்டு ஆர்வலர்களுக்கு தடையற்ற, உடனடியான மற்றும் எளிதான மைதான முன்பதிவு அனுபவத்தை வழங்கும் பிரத்யேக விளையாட்டு மைதானமாகும்.",
         ourVision: "எங்கள் பார்வை",
         ourVisionDesc: "விளையாடுவதற்கு ஒரு இடத்தைக் கண்டுபிடிப்பது உங்கள் காலணிகளை அணிவது போல எளிதாக இருக்கும் ஒரு உலகத்தை உருவாக்குவது.",
         ourValues: "எங்கள் மதிப்புகள்",
@@ -424,7 +424,7 @@ export const translations = {
         useOfInfo: "2. தகவல்களின் பயன்பாடு",
         useOfInfoDesc: "முன்பதிவுகள் மற்றும் பரிவர்த்தனை அறிவிப்புகள் உள்ளிட்ட எங்கள் சேவைகளை வழங்க, பராமரிக்க மற்றும் மேம்படுத்த நாங்கள் சேகரிக்கும் தகவல்களைப் பயன்படுத்துகிறோம்.",
         termsConditionsLabel: "விதிமுறைகள் மற்றும் நிபந்தனைகள்",
-        welcomeKICKO: "Welcome to KICKO. By using our platform, you agree to these terms.",
+        welcomeKICKO: "Welcome to ANT Turf. By using our platform, you agree to these terms.",
         bookingRules: "1. முன்பதிவு விதிகளும்",
         bookingRulesDesc: "அனைத்து முன்பதிவுகளும் மைதான வசதி உரிமையாளரின் இருப்பு மற்றும் குறிப்பிட்ட விதிகளுக்கு உட்பட்டவை.",
         cancellationPolicyLabel: "2. ரத்துசெய்தல் கொள்கை",
@@ -441,7 +441,7 @@ export const translations = {
         createAccount: "கணக்கை உருவாக்கு",
         getStarted: "தொடங்குங்கள்",
         joinCommunityDesc: "விளையாட்டு ஆர்வலர்களின் எங்கள் சமூகத்தில் சேருங்கள்",
-        joinKICKODesc: "KICKO-வில் சேர்ந்து இன்றே முன்பதிவு செய்யத் தொடங்குங்கள்",
+        joinKICKODesc: "ANT Turf-ல் சேர்ந்து இன்றே முன்பதிவு செய்யத் தொடங்குங்கள்",
         fullName: "முழு பெயர்",
         phoneNumber: "தொலைபேசி எண்",
         alreadyHaveAccount: "ஏற்கனவே கணக்கு உள்ளதா?",
@@ -507,7 +507,7 @@ export const translations = {
         passwordsNotMatch: "கடவுச்சொற்கள் பொருந்தவில்லை",
         
         // Footer & Layout
-        builtForSports: "உலகத் தரம் வாய்ந்த விளையாட்டு அனுபவங்களுக்காக உருவாக்கப்பட்டது.",
+        builtForSports: "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.",
 
         // Location-specific Turfs
         turfsAroundYourLocationStart: "உங்கள் இருப்பிடத்தை ",

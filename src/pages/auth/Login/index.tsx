@@ -1,7 +1,8 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { apiUrl } from '../../../lib/turfConfig';
 
 const Login: React.FC = () => {
     const t = useTranslation();
@@ -23,7 +24,7 @@ const Login: React.FC = () => {
 
         setIsLoading(true);
         try {
-            const res = await fetch('http://localhost:5000/api/auth/login', {
+            const res = await fetch(apiUrl('/api/auth/login'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),

@@ -14,6 +14,7 @@ import {
 import { motion } from 'framer-motion';
 import { jsPDF } from 'jspdf';
 import { useTranslation } from '../../hooks/useTranslation';
+import { BRAND_NAME } from '../../lib/turfConfig';
 
 const PaymentSuccess: React.FC = () => {
     const t = useTranslation();
@@ -36,7 +37,7 @@ const PaymentSuccess: React.FC = () => {
         // Header
         doc.setFontSize(22);
         doc.setTextColor(34, 197, 94); // Primary Green
-        doc.text('KICKO', 20, 20);
+        doc.text(BRAND_NAME.toUpperCase(), 20, 20);
         doc.setFontSize(10);
         doc.setTextColor(100);
         doc.text('Turf Booking Receipt', 20, 26);
@@ -93,10 +94,10 @@ const PaymentSuccess: React.FC = () => {
         // Footer
         doc.setFontSize(10);
         doc.setTextColor(150);
-        doc.text('Thank you for booking with KICKO!', 20, 150);
+        doc.text(`Thank you for booking with ${BRAND_NAME}!`, 20, 150);
         doc.text('Please arrive 15 minutes before your slot.', 20, 156);
         
-        doc.save(`KICKO_Receipt_${bookingId}.pdf`);
+        doc.save(`${BRAND_NAME.replace(/\s+/g, '_')}_Receipt_${bookingId}.pdf`);
     };
 
     if (!bookingId) {

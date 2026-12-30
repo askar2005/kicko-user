@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ChevronLeft, CheckCircle } from 'lucide-react';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { apiUrl } from '../../../lib/turfConfig';
 
 const ForgotPassword: React.FC = () => {
     const t = useTranslation();
@@ -20,7 +21,7 @@ const ForgotPassword: React.FC = () => {
         setError(null);
         setIsLoading(true);
         try {
-            const res = await fetch('http://localhost:5000/api/auth/forgot-password/send-otp', {
+            const res = await fetch(apiUrl('/api/auth/forgot-password/send-otp'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, role: 'customer' })
@@ -41,7 +42,7 @@ const ForgotPassword: React.FC = () => {
         setError(null);
         setIsLoading(true);
         try {
-            const res = await fetch('http://localhost:5000/api/auth/forgot-password/reset', {
+            const res = await fetch(apiUrl('/api/auth/forgot-password/reset'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, otp, newPassword, role: 'customer' })

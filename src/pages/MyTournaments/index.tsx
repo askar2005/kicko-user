@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, Calendar, MapPin, CheckCircle, Clock, DollarSign, ChevronLeft, ArrowRight } from 'lucide-react';
 import { clearUserAuth, getValidKickoUser } from '../../lib/auth';
-
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+import { ANT_TURF_ID, API_BASE_URL } from '../../lib/turfConfig';
 
 export default function MyTournamentsPage() {
   const navigate = useNavigate();
@@ -40,7 +39,10 @@ export default function MyTournamentsPage() {
 
         if (res.ok) {
           const data = await res.json();
-          setRegistrations(data);
+          const scoped = ANT_TURF_ID
+            ? data.filter((r: any) => r.tournament?.turfId === ANT_TURF_ID)
+            : [];
+          setRegistrations(scoped);
         } else {
           const errData = await res.json();
           setError(errData.error || 'Failed to load registrations');

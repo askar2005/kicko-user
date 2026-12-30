@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, Clock, MapPin, ChevronRight, XCircle, CheckCircle, AlertCircle, RefreshCcw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { clearUserAuth, getValidKickoUser } from '../../lib/auth';
+import { ANT_TURF_ID, apiUrl } from '../../lib/turfConfig';
 
 type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'REFUNDED' | 'FAILED' | 'EXPIRED' | 'PENDING_VERIFICATION';
 
@@ -36,7 +37,7 @@ const MyBookings: React.FC = () => {
                 if (user.token) {
                     headers["Authorization"] = `Bearer ${user.token}`;
                 }
-                const res = await fetch(`http://localhost:5000/api/bookings/user/${user.id}`, { headers });
+                const res = await fetch(apiUrl(`/api/bookings/user/${user.id}`), { headers });
                 if (res.status === 401 || res.status === 403) {
                     clearUserAuth();
                     navigate('/login', { replace: true });
@@ -44,7 +45,10 @@ const MyBookings: React.FC = () => {
                 }
                 if (res.ok) {
                     const data = await res.json();
-                    const formatted: Booking[] = data.map((b: any) => ({
+                    const scoped = ANT_TURF_ID
+                        ? data.filter((b: any) => b.turfId === ANT_TURF_ID)
+                        : [];
+                    const formatted: Booking[] = scoped.map((b: any) => ({
                         id: b.id,
                         turfName: b.turf?.name || 'Unknown Turf',
                         location: b.turf?.location || 'Unknown Location',

@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, MapPin, Users, Award, Search, ArrowRight, ShieldCheck } from 'lucide-react';
-
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+import { ANT_TURF_ID, API_BASE_URL, BRAND_NAME } from '../../lib/turfConfig';
 
 export default function TournamentsPage() {
   const navigate = useNavigate();
@@ -17,10 +16,15 @@ export default function TournamentsPage() {
 
   useEffect(() => {
     const fetchTournaments = async () => {
+      if (!ANT_TURF_ID) {
+        setTournaments([]);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`${API_BASE_URL}/api/tournaments`);
+        const res = await fetch(`${API_BASE_URL}/api/tournaments?turfId=${encodeURIComponent(ANT_TURF_ID)}`);
         if (res.ok) {
           const data = await res.json();
           setTournaments(data);
@@ -57,7 +61,7 @@ export default function TournamentsPage() {
           <div className="space-y-3 relative z-10 max-w-2xl">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider">
               <Trophy size={14} />
-              <span>Kicko Championship Hub</span>
+              <span>{BRAND_NAME} Championship Hub</span>
             </div>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight italic">
               LIVE & UPCOMING <span className="text-primary">TOURNAMENTS</span>
@@ -123,10 +127,9 @@ export default function TournamentsPage() {
         ) : filteredTournaments.length === 0 ? (
           <div className="py-20 text-center space-y-4 bg-slate-900/40 rounded-3xl border border-slate-800">
             <Trophy size={48} className="mx-auto text-gray-600" />
-            <div className="text-gray-400 font-bold text-lg">No Tournaments Found</div>
-            <p className="text-xs text-gray-500 max-w-sm mx-auto">
-              There are currently no active tournaments matching your filter criteria. Check back soon!
-            </p>
+            <div className="text-gray-400 font-bold text-lg">
+              No upcoming tournaments at {BRAND_NAME}. Stay tuned for our next event!
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

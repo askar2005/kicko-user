@@ -1,61 +1,65 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, ArrowRight, ChevronDown } from 'lucide-react';
-import TurfCard from '../../components/TurfCard';
-import AdBanner from '../../components/ads/AdBanner';
-import AdCard from '../../components/ads/AdCard';
-import AdFooter from '../../components/ads/AdFooter';
+import { ArrowRight, MapPin, Star, Clock, Shield, Trophy, AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { ANT_TURF_ID, apiUrl, BRAND_NAME, getTurfDetailPath, resolveUploadUrl } from '../../lib/turfConfig';
 
-// MOCK_TURFS removed to use backend data
+interface TurfOverview {
+    id: string;
+    name: string;
+    description?: string;
+    location: string;
+    city?: string;
+    area?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    sportType?: string;
+    amenities?: string;
+    startingPrice?: number | null;
+    operatingHours?: string | null;
+    image: string;
+    ratingAvg?: number | null;
+    reviewCount: number;
+}
 
-const VIRUDHUNAGAR_CITIES = [
-    "Virudhunagar", "Sivakasi", "Rajapalayam", "Aruppukkottai",
-    "Sattur", "Srivilliputhur", "Kariapatti", "Vathirairuppu",
-    "Thiruthangal", "Seithur"
-];
-
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
-const resolveUploadUrl = (path: string) => `${API_BASE_URL}${path}`;
-
-const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371; // Radius of the earth in km
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const d = R * c; // Distance in km
-    return d;
-};
-
-const isLocationMatch = (turf: any, selectedLoc: string) => {
-    if (!selectedLoc) return false;
-    const sel = selectedLoc.toLowerCase().trim();
-    const turfCity = (turf.city || "").toLowerCase().trim();
-    const turfLoc = (turf.location || "").toLowerCase().trim();
-    const turfArea = (turf.area || "").toLowerCase().trim();
-
-    // Exact city match
-    if (turfCity === sel) return true;
-
-    // Substring match in location or area
-    if (turfLoc.includes(sel) || turfArea.includes(sel)) return true;
-
-    // Fuzzy match: first 5 characters match
-    if (sel.length >= 5 && turfCity.length >= 5) {
-        if (sel.substring(0, 5) === turfCity.substring(0, 5)) {
-            return true;
-        }
+const parseOperatingHours = (activeSlotsRaw: unknown): string | null => {
+    try {
+        const list = typeof activeSlotsRaw === 'string' ? JSON.parse(activeSlotsRaw) : activeSlotsRaw;
+        if (!Array.isArray(list) || list.length === 0) return null;
+        const normalized = list.map((s) => String(s).trim()).filter(Boolean);
+        if (normalized.length === 0) return null;
+        const firstStart = normalized[0].split('-')[0]?.trim();
+        const lastEnd = normalized[normalized.length - 1].split('-')[1]?.trim();
+        if (firstStart && lastEnd) return `${firstStart} - ${lastEnd}`;
+        return null;
+    } catch {
+        return null;
     }
-
-    return false;
 };
 
-const mapTurfForCard = (turf: any) => {
-    let imageUrl = 'https://images.unsplash.com/photo-1529900948633-14664539659a?w=800&auto=format&fit=crop';
+const parseStartingPrice = (turf: any): number | null => {
+    const prices: number[] = [];
+    if (Number.isFinite(Number(turf?.pricePerHour)) && Number(turf.pricePerHour) > 0) {
+        prices.push(Number(turf.pricePerHour));
+    }
+    try {
+        if (turf?.slotPrices) {
+            const raw = typeof turf.slotPrices === 'string' ? JSON.parse(turf.slotPrices) : turf.slotPrices;
+            if (raw && typeof raw === 'object') {
+                Object.values(raw).forEach((val) => {
+                    const n = Number(val);
+                    if (Number.isFinite(n) && n > 0) prices.push(n);
+                });
+            }
+        }
+    } catch {
+        // ignore invalid slotPrices
+    }
+    return prices.length > 0 ? Math.min(...prices) : null;
+};
+
+const mapSingleTurf = (turf: any): TurfOverview => {
+    let imageUrl = 'https://images.unsplash.com/photo-1529900948633-14664539659a?w=1200&auto=format&fit=crop';
     try {
         if (turf.images) {
             const parsed = typeof turf.images === 'string' ? JSON.parse(turf.images) : turf.images;
@@ -63,184 +67,124 @@ const mapTurfForCard = (turf: any) => {
                 const img = parsed[0];
                 imageUrl = img.startsWith('/uploads') ? resolveUploadUrl(img) : img;
             }
+        } else if (turf.imageUrl) {
+            imageUrl = turf.imageUrl;
         }
     } catch (e) {
-        console.error("Failed to parse turf images in Home:", e);
+        console.error('Failed to parse turf images in Home:', e);
     }
+
+    const reviews = Array.isArray(turf.reviews) ? turf.reviews : [];
+    const reviewCount = reviews.length;
+    const ratingAvg = reviewCount > 0
+        ? Number((reviews.reduce((sum: number, r: any) => sum + Number(r.rating || 0), 0) / reviewCount).toFixed(1))
+        : null;
 
     return {
         id: turf.id,
-        name: turf.name,
-        location: turf.location,
-        price: turf.pricePerHour || 1200,
-        rating: 4.8,
+        name: turf.name || BRAND_NAME,
+        description: turf.description ? String(turf.description).trim() : undefined,
+        location: turf.location || '',
+        city: turf.city || undefined,
+        area: turf.area || undefined,
+        latitude: turf.latitude ?? null,
+        longitude: turf.longitude ?? null,
+        sportType: turf.sportType || undefined,
+        amenities: turf.amenities || undefined,
+        startingPrice: parseStartingPrice(turf),
+        operatingHours: parseOperatingHours(turf.activeSlots),
         image: imageUrl,
-        available: true,
-        city: turf.city,
-        area: turf.area,
-        latitude: turf.latitude,
-        longitude: turf.longitude,
-        sportType: turf.sportType
+        ratingAvg,
+        reviewCount,
     };
 };
 
 const Home: React.FC = () => {
     const t = useTranslation();
     const navigate = useNavigate();
-    const [selectedLocation, setSelectedLocation] = React.useState('');
-    const [searchQuery, setSearchQuery] = React.useState('');
-    const [isDetecting, setIsDetecting] = React.useState(false);
-    const [turfs, setTurfs] = React.useState<any[]>([]);
-    const [filteredTurfs, setFilteredTurfs] = React.useState<any[]>([]);
-    const [selectedSport, setSelectedSport] = React.useState('');
-    const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
-    const [userCoords, setUserCoords] = React.useState<{ latitude: number; longitude: number } | null>(null);
+    const [turf, setTurf] = React.useState<TurfOverview | null>(null);
+    const [loading, setLoading] = React.useState<boolean>(true);
+    const [error, setError] = React.useState<boolean>(false);
 
-    const turfsAroundLocation = React.useMemo(() => {
-        if (!selectedLocation) return [];
-
-        let result = turfs;
-
-        // Apply general location matching
-        if (userCoords) {
-            result = result
-                .map(t => {
-                    if (t.latitude !== null && t.longitude !== null && t.latitude !== undefined && t.longitude !== undefined) {
-                        const dist = getDistance(userCoords.latitude, userCoords.longitude, t.latitude, t.longitude);
-                        return { ...t, distance: dist };
-                    }
-                    return { ...t, distance: null };
-                })
-                .filter(t => (t.distance !== null && t.distance <= 60) || isLocationMatch(t, selectedLocation))
-                .sort((a, b) => {
-                    const distA = a.distance === null ? 999999 : a.distance;
-                    const distB = b.distance === null ? 999999 : b.distance;
-                    return distA - distB;
-                });
-        } else {
-            result = result.filter(t => isLocationMatch(t, selectedLocation));
+    const fetchConfiguredTurf = React.useCallback(async () => {
+        if (!ANT_TURF_ID) {
+            console.error('[ANT Turf] VITE_TURF_ID is not configured.');
+            setError(true);
+            setTurf(null);
+            setLoading(false);
+            return;
         }
 
-        // Apply search query filter if user typed something
-        if (searchQuery) {
-            const query = searchQuery.toLowerCase();
-            result = result.filter(t =>
-                t.name.toLowerCase().includes(query) ||
-                t.location.toLowerCase().includes(query)
-            );
-        }
-
-        // Apply selected sport category if selected
-        if (selectedSport) {
-            const sport = selectedSport.toLowerCase();
-            result = result.filter(t =>
-                (t.sportType && t.sportType.toLowerCase().includes(sport)) ||
-                t.name.toLowerCase().includes(sport)
-            );
-        }
-
-        return result;
-    }, [selectedLocation, userCoords, turfs, searchQuery, selectedSport]);
-
-    const fetchApprovedTurfs = React.useCallback(async () => {
+        setLoading(true);
         try {
-            const response = await fetch('http://localhost:5000/api/turfs?status=APPROVED');
-            if (response.ok) {
-                const data = await response.json();
-                const mappedData = data.map(mapTurfForCard);
-                setTurfs(mappedData);
-                setFilteredTurfs(mappedData);
+            setError(false);
+            const response = await fetch(apiUrl(`/api/turfs/${encodeURIComponent(ANT_TURF_ID)}`));
+            if (!response.ok) {
+                console.error(`[ANT Turf] Failed to fetch turf ${ANT_TURF_ID}: HTTP ${response.status}`);
+                throw new Error('Failed to load turf details');
             }
-        } catch (error) {
-            console.error("Failed to fetch turfs:", error);
+            const data = await response.json();
+            if (data.status && String(data.status).toUpperCase() !== 'APPROVED') {
+                console.error(`[ANT Turf] Turf ${ANT_TURF_ID} is not approved (status: ${data.status}).`);
+                throw new Error('Turf is currently unavailable');
+            }
+            setTurf(mapSingleTurf(data));
+        } catch (err) {
+            console.error('[ANT Turf] Error fetching turf details:', err);
+            setError(true);
+            setTurf(null);
+        } finally {
+            setLoading(false);
         }
     }, []);
 
     React.useEffect(() => {
-        fetchApprovedTurfs();
+        fetchConfiguredTurf();
 
         const handleVisibilityChange = () => {
             if (!document.hidden) {
-                fetchApprovedTurfs();
+                fetchConfiguredTurf();
             }
         };
 
-        window.addEventListener('focus', fetchApprovedTurfs);
+        window.addEventListener('focus', fetchConfiguredTurf);
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
         return () => {
-            window.removeEventListener('focus', fetchApprovedTurfs);
+            window.removeEventListener('focus', fetchConfiguredTurf);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [fetchApprovedTurfs]);
+    }, [fetchConfiguredTurf]);
 
-    const handleLocationAction = async (value: string) => {
-        if (value === 'use-location') {
-            if (!navigator.geolocation) {
-                alert(t.geoNotSupported);
-                setSelectedLocation('');
-                setUserCoords(null);
-                return;
-            }
-
-            setIsDetecting(true);
-            navigator.geolocation.getCurrentPosition(
-                async (position) => {
-                    try {
-                        const { latitude, longitude } = position.coords;
-                        setUserCoords({ latitude, longitude });
-                        const response = await fetch(
-                            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=10`
-                        );
-                        const data = await response.json();
-                        const city = data.address.city || data.address.town || data.address.village || data.address.state_district;
-
-                        if (city) {
-                            setSelectedLocation(city);
-                        } else {
-                            alert(t.unableToDetectCity);
-                            setSelectedLocation('');
-                            setUserCoords(null);
-                        }
-                    } catch (error) {
-                        console.error("Error fetching location:", error);
-                        alert(t.unableToDetectLocation);
-                        setSelectedLocation('');
-                        setUserCoords(null);
-                    } finally {
-                        setIsDetecting(false);
-                    }
-                },
-                (error) => {
-                    console.error("Geolocation error:", error);
-                    alert(t.unableToDetectLocation);
-                    setSelectedLocation('');
-                    setUserCoords(null);
-                    setIsDetecting(false);
-                }
-            );
-        } else {
-            setSelectedLocation(value);
-            setUserCoords(null);
-        }
-    };
+    const turfDetailPath = getTurfDetailPath();
+    const fullAddress = turf ? [turf.location, turf.area, turf.city].filter(Boolean).join(', ') : '';
+    const mapsUrl = turf?.latitude && turf?.longitude
+        ? `https://www.google.com/maps/search/?api=1&query=${turf.latitude},${turf.longitude}`
+        : fullAddress
+            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`
+            : null;
+    const amenitiesList = turf?.amenities
+        ? turf.amenities.split(',').map((a) => a.trim()).filter(Boolean)
+        : [];
+    const sportsList = turf?.sportType
+        ? turf.sportType.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
 
     return (
         <div className="pb-20">
             {/* Hero Section */}
             <section className="relative min-h-screen py-24 flex items-center justify-center overflow-hidden">
-                {/* Animated Background */}
                 <div className="absolute inset-0 z-0">
                     <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/50 to-white z-10" />
                     <img
-                        src="https://images.unsplash.com/photo-1529900948633-14664539659a?w=1600&auto=format&fit=crop"
+                        src={turf?.image || 'https://images.unsplash.com/photo-1529900948633-14664539659a?w=1600&auto=format&fit=crop'}
                         className="w-full h-full object-cover scale-105 animate-pulse-slow"
-                        alt="Hero Background"
+                        alt={turf?.name || BRAND_NAME}
                     />
                 </div>
 
                 <div className="relative z-20 max-w-7xl mx-auto px-4 text-center">
-                    <h1 className="text-6xl md:text-8xl font-black mb-6 tracking-tighter italic animate-fade-in-up delay-100 text-text-heading mt-10">
+                    <h1 className="text-5xl md:text-8xl font-black mb-6 tracking-tighter italic animate-fade-in-up delay-100 text-text-heading mt-10">
                         {t.heroTitleStart}<span className="text-primary italic">{t.heroTitleHighlight}</span>{t.heroTitleEnd}
                     </h1>
 
@@ -248,269 +192,183 @@ const Home: React.FC = () => {
                         {t.heroSubtitle}
                     </p>
 
-                    {/* Search Card */}
-                    <div className="max-w-4xl mx-auto bg-white p-3 rounded-[16px] shadow-[0_10px_25px_rgba(0,0,0,0.08)] animate-fade-in-up delay-300 border border-gray-100">
-                        <div className="flex flex-col md:flex-row items-center gap-3">
-                            <div className="flex-1 flex items-center px-6 py-4 bg-white rounded-3xl border border-gray-100 group focus-within:border-primary transition-colors shadow-sm">
-                                <Search size={20} className="text-text-label group-focus-within:text-primary transition-colors" />
-                                <input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder={t.searchPlaceholder}
-                                    className="bg-transparent border-none outline-none w-full ml-3 text-text-primary placeholder-text-secondary font-medium"
-                                />
+                    <div className="flex flex-wrap items-center justify-center gap-4 animate-fade-in-up delay-300">
+                        <button
+                            onClick={() => {
+                                if (ANT_TURF_ID) {
+                                    navigate(turfDetailPath);
+                                } else {
+                                    document.getElementById('ant-turf-overview')?.scrollIntoView({ behavior: 'smooth' });
+                                }
+                            }}
+                            className="px-10 py-5 bg-primary hover:bg-primary-dark text-black font-black text-lg rounded-3xl transition-all flex items-center justify-center group active:scale-95 shadow-lg shadow-primary/25"
+                        >
+                            Book Now
+                            <ArrowRight size={22} className="ml-2 transition-transform group-hover:translate-x-1" />
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            {/* Dedicated ANT Turf Overview Section */}
+            <section id="ant-turf-overview" className="max-w-7xl mx-auto px-4 mt-8 relative z-30">
+                {loading ? (
+                    <div className="bg-white rounded-[24px] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.08)] border border-gray-100 grid grid-cols-1 lg:grid-cols-12 animate-pulse">
+                        <div className="lg:col-span-6 min-h-[300px] lg:min-h-[440px] bg-gray-200" />
+                        <div className="lg:col-span-6 p-8 md:p-10 flex flex-col justify-between space-y-6">
+                            <div className="space-y-4">
+                                <div className="h-6 w-28 bg-gray-200 rounded-full" />
+                                <div className="h-10 w-3/4 bg-gray-200 rounded-xl" />
+                                <div className="h-4 w-full bg-gray-100 rounded" />
+                                <div className="h-4 w-5/6 bg-gray-100 rounded" />
+                                <div className="h-5 w-2/3 bg-gray-200 rounded mt-4" />
+                                <div className="flex gap-2 pt-2">
+                                    <div className="h-7 w-20 bg-gray-200 rounded-full" />
+                                    <div className="h-7 w-24 bg-gray-200 rounded-full" />
+                                    <div className="h-7 w-20 bg-gray-200 rounded-full" />
+                                </div>
                             </div>
+                            <div className="pt-4 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
+                                <div className="flex-1 h-14 bg-gray-200 rounded-2xl" />
+                                <div className="flex-1 h-14 bg-primary/30 rounded-2xl" />
+                            </div>
+                        </div>
+                    </div>
+                ) : error || !turf ? (
+                    <div className="bg-white rounded-[24px] p-10 shadow-[0_10px_25px_rgba(0,0,0,0.08)] border border-gray-100 text-center max-w-2xl mx-auto">
+                        <AlertCircle size={44} className="mx-auto text-red-500 mb-3" />
+                        <h2 className="text-2xl font-black italic text-text-heading mb-2">Unable to Load Turf Details</h2>
+                        <p className="text-text-secondary font-bold text-sm mb-6">
+                            We are temporarily unable to load {BRAND_NAME} details. Please try again shortly.
+                        </p>
+                        <button
+                            onClick={fetchConfiguredTurf}
+                            className="inline-flex items-center justify-center px-6 py-3 rounded-2xl bg-primary hover:bg-primary-dark text-black font-black text-sm transition-all shadow-md shadow-primary/20 active:scale-95"
+                        >
+                            <RefreshCw size={16} className="mr-2" />
+                            Try Again
+                        </button>
+                    </div>
+                ) : (
+                    <div className="bg-white rounded-[24px] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.08)] border border-gray-100 grid grid-cols-1 lg:grid-cols-12">
+                        {/* Cover Image */}
+                        <div className="lg:col-span-6 relative min-h-[300px] lg:min-h-[440px]">
+                            <img
+                                src={turf.image}
+                                alt={turf.name}
+                                className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent lg:hidden" />
+                            {turf.startingPrice !== null && (
+                                <div className="absolute top-5 left-5 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md shadow-md text-text-heading font-black text-sm">
+                                    Starting from <span className="text-primary">₹{turf.startingPrice}</span>/hr
+                                </div>
+                            )}
+                        </div>
 
-                            {/* Custom Location Selector */}
-                            <div className="flex-1 w-full relative">
-                                <button
-                                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                                    className="w-full flex items-center justify-between px-6 py-4 bg-white rounded-3xl border border-gray-100 group hover:border-primary focus:outline-none transition-all duration-200 shadow-sm"
-                                >
-                                    <div className="flex items-center">
-                                        <MapPin size={20} className="text-text-label group-hover:text-primary transition-colors" />
-                                        <span className="ml-3 text-text-primary font-bold">
-                                            {isDetecting
-                                                ? t.detecting
-                                                : selectedLocation
-                                                    ? VIRUDHUNAGAR_CITIES.find(c => c.toLowerCase() === selectedLocation) || selectedLocation
-                                                    : t.selectLocation}
-                                        </span>
-                                    </div>
-                                    <ChevronDown size={18} className={`text-text-label transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-primary' : ''}`} />
-                                </button>
+                        {/* Details */}
+                        <div className="lg:col-span-6 p-8 md:p-10 flex flex-col justify-between space-y-6">
+                            <div className="space-y-4">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <span className="px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-black uppercase tracking-widest">
+                                        Official Venue
+                                    </span>
+                                    {turf.ratingAvg !== null && (
+                                        <div className="flex items-center space-x-1.5 bg-amber-50 px-3 py-1 rounded-full border border-amber-100">
+                                            <Star size={14} className="text-amber-500 fill-amber-500" />
+                                            <span className="text-xs font-black text-text-heading">{turf.ratingAvg}</span>
+                                            <span className="text-xs font-bold text-text-secondary">({turf.reviewCount})</span>
+                                        </div>
+                                    )}
+                                </div>
 
-                                {isDropdownOpen && (
-                                    <>
-                                        {/* Backdrop to close dropdown on click outside */}
-                                        <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)} />
+                                <h2 className="text-3xl md:text-4xl font-black italic tracking-tighter text-text-heading">
+                                    {turf.name}
+                                </h2>
 
-                                        {/* Dropdown Menu */}
-                                        <div className="absolute right-0 left-0 bottom-full mb-2 bg-white rounded-2xl border border-gray-100 shadow-xl z-50 py-2 max-h-60 overflow-y-auto animate-fade-in-up duration-200">
-                                            {/* Use current location option */}
-                                            <button
-                                                onClick={() => {
-                                                    handleLocationAction('use-location');
-                                                    setIsDropdownOpen(false);
-                                                }}
-                                                className="w-full px-5 py-3 text-left font-bold text-primary hover:bg-primary/5 flex items-center border-b border-gray-50 transition-colors"
-                                            >
-                                                <span className="w-2 h-2 bg-primary rounded-full mr-3 animate-pulse" />
-                                                {t.useCurrentLocation}
-                                            </button>
+                                {turf.description && (
+                                    <p className="text-text-secondary font-medium leading-relaxed">
+                                        {turf.description}
+                                    </p>
+                                )}
 
-                                            {/* Cities List */}
-                                            {VIRUDHUNAGAR_CITIES.map(city => (
-                                                <button
-                                                    key={city}
-                                                    onClick={() => {
-                                                        handleLocationAction(city.toLowerCase());
-                                                        setIsDropdownOpen(false);
-                                                    }}
-                                                    className={`w-full px-5 py-3 text-left font-semibold text-text-primary transition-colors flex items-center justify-between ${selectedLocation === city.toLowerCase()
-                                                        ? 'bg-primary/10 text-primary font-black'
-                                                        : 'hover:bg-gray-50'
-                                                        }`}
+                                {fullAddress && (
+                                    <div className="flex items-start space-x-2.5 text-sm font-bold text-text-primary">
+                                        <MapPin size={18} className="text-primary shrink-0 mt-0.5" />
+                                        <div>
+                                            <span>{fullAddress}</span>
+                                            {mapsUrl && (
+                                                <a
+                                                    href={mapsUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="ml-2 inline-flex items-center text-primary hover:underline text-xs font-black"
                                                 >
-                                                    <span>{city}</span>
-                                                    {selectedLocation === city.toLowerCase() && (
-                                                        <span className="w-1.5 h-1.5 bg-primary rounded-full" />
-                                                    )}
-                                                </button>
+                                                    Directions <ExternalLink size={12} className="ml-1" />
+                                                </a>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {turf.operatingHours && (
+                                    <div className="flex items-center space-x-2.5 text-sm font-bold text-text-primary">
+                                        <Clock size={18} className="text-primary shrink-0" />
+                                        <span>Operating Hours: {turf.operatingHours}</span>
+                                    </div>
+                                )}
+
+                                {sportsList.length > 0 && (
+                                    <div className="pt-2">
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-text-description mb-2 flex items-center">
+                                            <Trophy size={13} className="mr-1.5 text-primary" />
+                                            Available Sports
+                                        </p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {sportsList.map((sport) => (
+                                                <span key={sport} className="px-3 py-1 rounded-full bg-gray-100 text-text-heading text-xs font-bold">
+                                                    {sport}
+                                                </span>
                                             ))}
                                         </div>
-                                    </>
+                                    </div>
+                                )}
+
+                                {amenitiesList.length > 0 && (
+                                    <div className="pt-1">
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-text-description mb-2 flex items-center">
+                                            <Shield size={13} className="mr-1.5 text-primary" />
+                                            Facilities & Amenities
+                                        </p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {amenitiesList.map((amenity) => (
+                                                <span key={amenity} className="px-3 py-1 rounded-full bg-primary/10 text-text-heading text-xs font-bold border border-primary/20">
+                                                    {amenity}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
                                 )}
                             </div>
 
-                            <button
-                                onClick={() => {
-                                    let result = turfs;
-                                    if (selectedLocation && selectedLocation !== 'use-location') {
-                                        result = result.filter(t => t.location.toLowerCase().includes(selectedLocation.toLowerCase()));
-                                    }
-                                    if (searchQuery) {
-                                        result = result.filter(t => t.name.toLowerCase().includes(searchQuery.toLowerCase()));
-                                    }
-                                    setFilteredTurfs(result);
-                                }}
-                                className="w-full md:w-auto px-10 py-4 bg-primary hover:bg-primary-dark text-text-primary font-black rounded-3xl transition-all flex items-center justify-center group active:scale-95 shadow-lg shadow-primary/20"
-                            >
-                                {t.findTurf}
-                                <ArrowRight size={20} className="ml-2 transition-transform group-hover:translate-x-1" />
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Map Section */}
-                    {selectedLocation && selectedLocation !== 'use-location' && (
-                        <div className="max-w-4xl mx-auto mt-6 bg-white p-2 rounded-[16px] shadow-[0_10px_25px_rgba(0,0,0,0.08)] animate-fade-in-up delay-300 border border-gray-100 overflow-hidden h-64">
-                            <iframe
-                                title="Location Map"
-                                width="100%"
-                                height="100%"
-                                frameBorder="0"
-                                scrolling="no"
-                                marginHeight={0}
-                                marginWidth={0}
-                                src={`https://maps.google.com/maps?q=${selectedLocation},Virudhunagar&t=&z=13&ie=UTF8&iwloc=&output=embed`}
-                                className="rounded-[12px]"
-                            />
-                        </div>
-                    )}
-
-                    {/* Ad Placement 1 */}
-                    <AdBanner className="mt-12 animate-fade-in-up delay-400" />
-                </div>
-            </section>
-
-            {/* Turfs Around Your Location Section */}
-            {selectedLocation && (
-                <section className="max-w-7xl mx-auto px-4 mt-12 relative z-30 animate-fade-in-up">
-                    <div className="flex items-center justify-between mb-10">
-                        <div>
-                            <h2 className="text-3xl font-black italic tracking-tighter text-text-heading">
-                                {t.turfsAroundYourLocationStart}
-                                <span className="text-primary">
-                                    {VIRUDHUNAGAR_CITIES.find(c => c.toLowerCase() === selectedLocation.toLowerCase()) || selectedLocation}
-                                </span>
-                            </h2>
-                            <p className="text-text-secondary mt-1 font-bold">{t.turfsAroundYourLocationSubtitle}</p>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {turfsAroundLocation.length > 0 ? (
-                            turfsAroundLocation.map((turf) => (
-                                <TurfCard key={`local-${turf.id}`} {...turf} />
-                            ))
-                        ) : (
-                            <div className="col-span-3 text-center py-12 bg-white rounded-[24px] border border-gray-100 shadow-[0_10px_25px_rgba(0,0,0,0.03)] px-6">
-                                <MapPin size={48} className="mx-auto text-primary/40 mb-4 animate-bounce" />
-                                <p className="text-text-secondary font-bold text-lg">
-                                    {t.noTurfsFoundInLocation}
-                                </p>
+                            <div className="pt-4 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
+                                <button
+                                    onClick={() => navigate(turfDetailPath)}
+                                    className="flex-1 py-4 px-6 rounded-2xl border-2 border-gray-200 hover:border-primary text-text-heading font-black text-sm transition-all"
+                                >
+                                    View Turf Details
+                                </button>
+                                <button
+                                    onClick={() => navigate(turfDetailPath)}
+                                    className="flex-1 py-4 px-6 rounded-2xl bg-primary hover:bg-primary-dark text-black font-black text-sm transition-all flex items-center justify-center group shadow-lg shadow-primary/20"
+                                >
+                                    Book Now
+                                    <ArrowRight size={18} className="ml-2 transition-transform group-hover:translate-x-1" />
+                                </button>
                             </div>
-                        )}
+                        </div>
                     </div>
-                </section>
-            )}
-
-            {/* Turf Grid Section */}
-            <section id="turf-grid" className="max-w-7xl mx-auto px-4 mt-12 relative z-30">
-                <div className="flex items-center justify-between mb-10">
-                    <div>
-                        <h2 className="text-3xl font-black italic tracking-tighter text-text-heading">{t.popularTurfsStart}<span className="text-primary">{t.popularTurfsHighlight}</span></h2>
-                        <p className="text-text-secondary mt-1 font-bold">{t.popularSubtitle}</p>
-                    </div>
-                    <button
-                        onClick={() => navigate('/all-turfs')}
-                        className="text-primary font-bold flex items-center hover:underline group"
-                    >
-                        {t.viewAll}
-                        <ArrowRight size={18} className="ml-1 transition-transform group-hover:translate-x-1" />
-                    </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {filteredTurfs.length > 0 ? (
-                        <>
-                            {filteredTurfs.slice(0, 3).map((turf) => (
-                                <TurfCard key={turf.id} {...turf} />
-                            ))}
-
-                            {/* Ad Placement 2 - Mid Content (After 3rd card) */}
-                            {filteredTurfs.length > 0 && (
-                                <div className="col-span-1 md:col-span-2 lg:col-span-3 py-4">
-                                    <AdCard className="animate-fade-in" />
-                                </div>
-                            )}
-
-                            {filteredTurfs.slice(3, 6).map((turf) => (
-                                <TurfCard key={turf.id} {...turf} />
-                            ))}
-                        </>
-                    ) : (
-                        <div className="col-span-3 text-center py-10 text-text-secondary font-bold">
-                            No approved turfs found. (Is backend running and are there approved turfs?)
-                        </div>
-                    )}
-                </div>
-            </section>
-
-            {/* Sports Categories Section */}
-            <section className="max-w-7xl mx-auto px-4 mt-20 relative z-30">
-                <div className="mb-10 text-center">
-                    <h2 className="text-3xl font-black italic tracking-tighter text-text-heading">Explore by <span className="text-primary">Sport</span></h2>
-                    <p className="text-text-secondary mt-1 font-bold">Find the perfect turf for your favorite game</p>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {/* Cricket */}
-                    <button
-                        onClick={() => {
-                            setSelectedSport('Cricket');
-                            const filtered = turfs.filter(t =>
-                                t.name.toLowerCase().includes('cricket') ||
-                                t.location.toLowerCase().includes('cricket')
-                            );
-                            setFilteredTurfs(filtered.length > 0 ? filtered : turfs);
-                            setTimeout(() => document.getElementById('turf-grid')?.scrollIntoView({ behavior: 'smooth' }), 100);
-                        }}
-                        className={`group relative h-64 rounded-3xl overflow-hidden shadow-lg transition-all border-4 ${selectedSport === 'Cricket' ? 'border-primary' : 'border-transparent'}`}
-                    >
-                        <img src="https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=800&auto=format&fit=crop" alt="Cricket" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-6">
-                            <h3 className="text-3xl font-black text-white italic tracking-tighter group-hover:text-primary transition-colors">CRICKET</h3>
-                        </div>
-                    </button>
-
-                    {/* Football */}
-                    <button
-                        onClick={() => {
-                            setSelectedSport('Football');
-                            const filtered = turfs.filter(t =>
-                                t.name.toLowerCase().includes('football') ||
-                                t.name.toLowerCase().includes('arena') ||
-                                t.name.toLowerCase().includes('kick') ||
-                                t.name.toLowerCase().includes('fc')
-                            );
-                            setFilteredTurfs(filtered.length > 0 ? filtered : turfs);
-                            setTimeout(() => document.getElementById('turf-grid')?.scrollIntoView({ behavior: 'smooth' }), 100);
-                        }}
-                        className={`group relative h-64 rounded-3xl overflow-hidden shadow-lg transition-all border-4 ${selectedSport === 'Football' ? 'border-primary' : 'border-transparent'}`}
-                    >
-                        <img src="https://images.unsplash.com/photo-1518605368461-1e1e1142502c?w=800&auto=format&fit=crop" alt="Football" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-6">
-                            <h3 className="text-3xl font-black text-white italic tracking-tighter group-hover:text-primary transition-colors">FOOTBALL</h3>
-                        </div>
-                    </button>
-
-                    {/* Badminton */}
-                    <button
-                        onClick={() => {
-                            setSelectedSport('Badminton');
-                            const filtered = turfs.filter(t =>
-                                t.name.toLowerCase().includes('badminton') ||
-                                t.name.toLowerCase().includes('court') ||
-                                t.name.toLowerCase().includes('shuttle')
-                            );
-                            setFilteredTurfs(filtered.length > 0 ? filtered : turfs);
-                            setTimeout(() => document.getElementById('turf-grid')?.scrollIntoView({ behavior: 'smooth' }), 100);
-                        }}
-                        className={`group relative h-64 rounded-3xl overflow-hidden shadow-lg transition-all border-4 ${selectedSport === 'Badminton' ? 'border-primary' : 'border-transparent'}`}
-                    >
-                        <img src="https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800&auto=format&fit=crop" alt="Badminton" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-6">
-                            <h3 className="text-3xl font-black text-white italic tracking-tighter group-hover:text-primary transition-colors">BADMINTON</h3>
-                        </div>
-                    </button>
-                </div>
-            </section>
-
-            {/* Ad Placement 3 - Bottom Page */}
-            <section className="max-w-7xl mx-auto px-4 mt-20">
-                <AdFooter className="animate-fade-in" />
+                )}
             </section>
         </div>
     );

@@ -2,9 +2,8 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Calendar, Clock, MapPin, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
-
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
-const resolveUploadUrl = (path: string) => `${API_BASE_URL}${path}`;
+import { apiUrl, isAllowedTurfId, resolveUploadUrl } from '../../lib/turfConfig';
+import { classifyFrontendSlotTime } from '../../lib/istTime';
 
 const Checkout: React.FC = () => {
     const t = useTranslation();
@@ -29,7 +28,7 @@ const Checkout: React.FC = () => {
         if (!turfId) return;
         const fetchTurf = async () => {
             try {
-                const res = await fetch(`http://localhost:5000/api/turfs/${turfId}`);
+                const res = await fetch(apiUrl(`/api/turfs/${turfId}`));
                 if (res.ok) {
                     const data = await res.json();
                     setTurf(data);
@@ -79,6 +78,11 @@ const Checkout: React.FC = () => {
     const totalAmount = Math.max(0, rentalFee - bogoDiscount - slotDiscount);
 
     const handlePayment = () => {
+        if (Array.isArray(slots) && slots.some((s) => classifyFrontendSlotTime(date, s) !== 'available')) {
+            alert('This time slot is no longer available for booking. Please select another slot.');
+            navigate(`/turf/${turfId}`);
+            return;
+        }
         navigate('/payment-options', {
             state: {
                 totalAmount,
@@ -96,7 +100,7 @@ const Checkout: React.FC = () => {
         });
     };
 
-    if (!turfId) {
+    if (!turfId || !isAllowedTurfId(turfId)) {
         return (
             <div className="pt-32 text-center">
                 <h2 className="text-2xl font-black text-text-heading">{t.noSession}</h2>

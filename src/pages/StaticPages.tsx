@@ -1,11 +1,12 @@
 import React from 'react';
 import { useTranslation } from '../hooks/useTranslation';
+import { BRAND_NAME } from '../lib/turfConfig';
 
 const AboutUs: React.FC = () => {
     const t = useTranslation();
     return (
         <div className="pt-32 pb-20 max-w-4xl mx-auto px-4 prose prose-slate">
-            <h1 className="text-4xl font-black italic mb-8 text-text-heading">{t.aboutUsLabel} <span className="text-primary">KICKO</span></h1>
+            <h1 className="text-4xl font-black italic mb-8 text-text-heading">{t.aboutUsLabel} <span className="text-primary">{BRAND_NAME}</span></h1>
             <p className="text-text-primary text-lg leading-relaxed font-bold">
                 {t.aboutKICKODesc}
             </p>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trophy, Shield, User as UserIcon, Users, CheckCircle, AlertCircle, ArrowRight } from 'lucide-react';
+import { API_BASE_URL, BRAND_NAME } from '../lib/turfConfig';
 
 interface TournamentRegisterModalProps {
   isOpen: boolean;
@@ -22,7 +23,6 @@ interface TournamentRegisterModalProps {
   onSuccess: () => void;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
 const loadRazorpayScript = () => {
   return new Promise<boolean>((resolve) => {
@@ -124,7 +124,7 @@ export default function TournamentRegisterModal({
 
     const token = getAuthToken();
     if (!token) {
-      setError('Please log in to your Kicko account before registering for a tournament.');
+      setError(`Please log in to your ${BRAND_NAME} account before registering for a tournament.`);
       return;
     }
 
@@ -180,7 +180,7 @@ export default function TournamentRegisterModal({
           key: data.keyId,
           amount: data.order.amount,
           currency: data.order.currency,
-          name: 'Kicko Tournament Registration',
+          name: `${BRAND_NAME} Tournament Registration`,
           description: `Entry fee for ${tournament.name}`,
           order_id: data.order.id,
           prefill: {

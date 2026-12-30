@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { MessageCircle, X, Send, Bot } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -112,7 +112,7 @@ const KickoChatbot: React.FC = () => {
                                     <Bot size={24} className="text-text-primary" />
                                 </div>
                                 <div>
-                                    <h3 className="text-text-primary font-black text-sm italic tracking-tighter">Kicko AI Assistant</h3>
+                                    <h3 className="text-text-primary font-black text-sm italic tracking-tighter">ANT Turf Assistant</h3>
                                     <span className="text-[10px] text-text-primary/70 uppercase font-black tracking-widest">Always Online</span>
                                 </div>
                             </div>

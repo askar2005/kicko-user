@@ -5,6 +5,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useTranslation } from '../hooks/useTranslation';
 import AuthModal from './auth/AuthModal';
+import { ANT_TURF_ID, API_BASE_URL, BRAND_NAME } from '../lib/turfConfig';
 
 function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -16,8 +17,41 @@ const Navbar: React.FC = () => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [user, setUser] = useState<any>(null);
+    const [hasLiveAvailability, setHasLiveAvailability] = useState<boolean>(false);
     const location = useLocation();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (!ANT_TURF_ID) {
+            setHasLiveAvailability(false);
+            return;
+        }
+        let cancelled = false;
+        const checkLiveAvailability = async () => {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const [turfRes, availRes] = await Promise.all([
+                    fetch(`${API_BASE_URL}/api/turfs/${ANT_TURF_ID}`),
+                    fetch(`${API_BASE_URL}/api/turfs/${ANT_TURF_ID}/availability?date=${today}`)
+                ]);
+                if (cancelled) return;
+                if (!turfRes.ok || !availRes.ok) {
+                    setHasLiveAvailability(false);
+                    return;
+                }
+                const turfData = await turfRes.json();
+                const availData = await availRes.json();
+                const openCount = Array.isArray(availData?.slotStates)
+                    ? availData.slotStates.filter((s: any) => s.state === 'OPEN').length
+                    : 0;
+                setHasLiveAvailability(turfData?.status === 'APPROVED' && openCount > 0);
+            } catch {
+                if (!cancelled) setHasLiveAvailability(false);
+            }
+        };
+        checkLiveAvailability();
+        return () => { cancelled = true; };
+    }, []);
 
     useEffect(() => {
         const syncUser = () => {
@@ -76,12 +110,14 @@ const Navbar: React.FC = () => {
                 {/* Logo and Badge */}
                 <div className="flex items-center space-x-6">
                     <Link to="/" className="text-2xl font-black text-primary tracking-tighter italic">
-                        KICKO
+                        {BRAND_NAME}
                     </Link>
-                    <div className="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-text-heading">
-                        <span className="w-2 h-2 bg-primary rounded-full animate-ping" />
-                        <span className="text-xs font-bold tracking-widest uppercase italic">{t.liveBooking}</span>
-                    </div>
+                    {hasLiveAvailability && (
+                        <div className="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-text-heading">
+                            <span className="w-2 h-2 bg-primary rounded-full animate-ping" />
+                            <span className="text-xs font-bold tracking-widest uppercase italic">{t.liveBooking}</span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Desktop Navigation */}

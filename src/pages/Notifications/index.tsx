@@ -15,7 +15,7 @@ const MOCK_NOTIFICATIONS: Notification[] = [
     {
         id: '1',
         title: 'Booking Confirmed!',
-        message: 'Your booking for Green Field Arena on 10th March is confirmed.',
+        message: 'Your booking at ANT Turf is confirmed. View your slot details under My Bookings.',
         time: '2 hours ago',
         isRead: false,
         type: 'BOOKING'
@@ -23,15 +23,15 @@ const MOCK_NOTIFICATIONS: Notification[] = [
     {
         id: '2',
         title: 'Payment Successful',
-        message: 'We have received your payment of ₹1250 for booking B1.',
+        message: 'Your online booking payment at ANT Turf was processed securely.',
         time: '1 day ago',
         isRead: true,
         type: 'PAYMENT'
     },
     {
         id: '3',
-        title: 'Limited Offer',
-        message: 'Get 20% off on your next booking at Kickoff Arena.',
+        title: 'ANT Turf Updates',
+        message: 'Check live slot availability and seasonal offers directly on ANT Turf.',
         time: '2 days ago',
         isRead: true,
         type: 'SYSTEM'

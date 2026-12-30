@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Star, MapPin, Clock, Shield, Wifi, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Timer } from 'lucide-react';
+import { Star, MapPin, Clock, Shield, Wifi, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Timer, AlertCircle, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import AuthModal from '../../components/auth/AuthModal';
+import { ANT_TURF_ID, apiUrl, BRAND_NAME, isAllowedTurfId, resolveUploadUrl } from '../../lib/turfConfig';
+import { classifyFrontendSlotTime, getIstDateString, getNowWithServerOffset } from '../../lib/istTime';
 
 const formatTimer = (seconds: number) => {
     if (typeof seconds !== 'number') return '';
@@ -21,17 +23,6 @@ const SLOT_TIMES = [
 
 const normalizeSlotLabel = (slot: string) => slot.replace(/\s*[-\u2013\u2014]\s*/, ' - ').trim();
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
-const resolveUploadUrl = (path: string) => `${API_BASE_URL}${path}`;
-
-const getLocalDateString = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
-
 const safeSlotStates = (value: unknown): Array<{ slot: string; state: string; releaseAt?: string }> => {
     if (!value || !Array.isArray(value)) return [];
     return value
@@ -40,22 +31,26 @@ const safeSlotStates = (value: unknown): Array<{ slot: string; state: string; re
             state: String(item?.state || '').toUpperCase(),
             releaseAt: item?.releaseAt ? String(item.releaseAt) : undefined
         }))
-        .filter((item) => item.slot && ['OPEN', 'BOOKED', 'OWNER_BOOKED', 'BLOCKED'].includes(item.state));
+        .filter((item) => item.slot && ['OPEN', 'BOOKED', 'OWNER_BOOKED', 'BLOCKED', 'EXPIRED', 'STARTED'].includes(item.state));
 };
+
+type SlotUiStatus = 'available' | 'booked' | 'blocked' | 'expired' | 'started';
 
 const TurfDetail: React.FC = () => {
     const t = useTranslation();
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const today = getLocalDateString();
-    const [selectedDate, setSelectedDate] = useState(today);
+    const [serverOffsetMs, setServerOffsetMs] = useState(0);
+    const [minIstDate, setMinIstDate] = useState(() => getIstDateString());
+    const [selectedDate, setSelectedDate] = useState(() => getIstDateString());
     const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
     const [slotTimers, setSlotTimers] = useState<{ [key: string]: number }>({});
+    const [slotNotice, setSlotNotice] = useState<string | null>(null);
     const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
     const [turf, setTurf] = useState<any>(null);
-    const [dynamicSlots, setDynamicSlots] = useState<{ time: string, status: string }[]>([]);
+    const [dynamicSlots, setDynamicSlots] = useState<{ time: string, status: SlotUiStatus }[]>([]);
     const [loading, setLoading] = useState(true);
     const [reviews, setReviews] = useState<any[]>([]);
     const [userRating, setUserRating] = useState(5);
@@ -64,8 +59,20 @@ const TurfDetail: React.FC = () => {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [bogoOffer, setBogoOffer] = useState<{ hasBogo: boolean; offer: any } | null>(null);
     const [slotDiscounts, setSlotDiscounts] = useState<any[]>([]);
+    const [retryTick, setRetryTick] = useState(0);
 
     React.useEffect(() => {
+        if (!ANT_TURF_ID) {
+            setLoading(false);
+            setTurf(null);
+            return;
+        }
+        if (id && !isAllowedTurfId(id)) {
+            navigate(`/turf/${ANT_TURF_ID}`, { replace: true });
+            return;
+        }
+        const targetTurfId = ANT_TURF_ID;
+
         const storedUser = localStorage.getItem('kicko_user');
         if (storedUser) {
             setCurrentUser(JSON.parse(storedUser));
@@ -76,7 +83,7 @@ const TurfDetail: React.FC = () => {
             try {
                 let turfData = null;
                 try {
-                    const turfRes = await fetch(`http://localhost:5000/api/turfs/${id}`);
+                    const turfRes = await fetch(apiUrl(`/api/turfs/${encodeURIComponent(targetTurfId)}`));
                     if (turfRes.ok) {
                         turfData = await turfRes.json();
                     }
@@ -158,6 +165,8 @@ const TurfDetail: React.FC = () => {
                 });
 
                 let availabilityData: {
+                    serverTime?: string;
+                    istDate?: string;
                     activeSlots: string[];
                     blockedSlots: string[];
                     bookedSlots: string[];
@@ -171,11 +180,25 @@ const TurfDetail: React.FC = () => {
                     slotStates: [],
                 };
                 try {
-                    const availabilityRes = await fetch(`http://localhost:5000/api/turfs/${id}/availability?date=${selectedDate}`);
+                    const availabilityRes = await fetch(apiUrl(`/api/turfs/${encodeURIComponent(targetTurfId)}/availability?date=${selectedDate}`));
                     if (availabilityRes.ok) {
                         availabilityData = await availabilityRes.json();
                     }
                 } catch (e) { }
+
+                let currentOffset = serverOffsetMs;
+                if (availabilityData.serverTime) {
+                    const parsedServerMs = Date.parse(availabilityData.serverTime);
+                    if (Number.isFinite(parsedServerMs)) {
+                        currentOffset = parsedServerMs - Date.now();
+                        setServerOffsetMs(currentOffset);
+                    }
+                }
+                const authoritativeTodayIst = availabilityData.istDate || getIstDateString(getNowWithServerOffset(currentOffset));
+                setMinIstDate(authoritativeTodayIst);
+                if (selectedDate < authoritativeTodayIst) {
+                    setSelectedDate(authoritativeTodayIst);
+                }
 
                 const activeSlotsList = (turfData && turfData.activeSlots && turfData.activeSlots.length > 0)
                     ? turfData.activeSlots
@@ -188,22 +211,30 @@ const TurfDetail: React.FC = () => {
                     safeSlotStates(availabilityData.slotStates).map((item) => [item.slot, item.state] as const)
                 );
 
+                const effectiveNow = getNowWithServerOffset(currentOffset);
                 const baseSlots = effectiveSlots.map((slot: string) => {
                     const normalizedSlot = normalizeSlotLabel(slot);
                     const slotState = slotStateMap.get(normalizedSlot);
                     const isBooked = slotState === 'BOOKED' || slotState === 'OWNER_BOOKED';
                     const isBlocked = slotState === 'BLOCKED';
+                    const timeStatus = classifyFrontendSlotTime(selectedDate, normalizedSlot, effectiveNow);
+
+                    let status: SlotUiStatus = 'available';
+                    if (isBooked) status = 'booked';
+                    else if (isBlocked) status = 'blocked';
+                    else if (slotState === 'EXPIRED' || timeStatus === 'expired') status = 'expired';
+                    else if (slotState === 'STARTED' || timeStatus === 'started') status = 'started';
 
                     return {
                         time: normalizedSlot,
-                        status: isBooked ? 'booked' : isBlocked ? 'blocked' : 'available'
+                        status
                     };
                 });
                 setDynamicSlots(baseSlots);
 
                 // Fetch reviews
                 try {
-                    const revRes = await fetch(`http://localhost:5000/api/turfs/${id}/reviews`);
+                    const revRes = await fetch(apiUrl(`/api/turfs/${encodeURIComponent(targetTurfId)}/reviews`));
                     if (revRes.ok) {
                         setReviews(await revRes.json());
                     }
@@ -211,7 +242,7 @@ const TurfDetail: React.FC = () => {
 
                 // Check BOGO offer for selected date
                 try {
-                    const bogoRes = await fetch(`http://localhost:5000/api/bogo-offers/check?turfId=${id}&date=${selectedDate}`);
+                    const bogoRes = await fetch(apiUrl(`/api/bogo-offers/check?turfId=${encodeURIComponent(targetTurfId)}&date=${selectedDate}`));
                     if (bogoRes.ok) {
                         const bogoData = await bogoRes.json();
                         setBogoOffer(bogoData);
@@ -224,7 +255,7 @@ const TurfDetail: React.FC = () => {
 
                 // Check Slot Discounts for selected date
                 try {
-                    const discRes = await fetch(`http://localhost:5000/api/slot-discounts/check?turfId=${id}&date=${selectedDate}`);
+                    const discRes = await fetch(apiUrl(`/api/slot-discounts/check?turfId=${encodeURIComponent(targetTurfId)}&date=${selectedDate}`));
                     if (discRes.ok) {
                         const discData = await discRes.json();
                         setSlotDiscounts(discData);
@@ -245,7 +276,77 @@ const TurfDetail: React.FC = () => {
         if (id) {
             fetchTurfAndSlots();
         }
-    }, [id, selectedDate]);
+    }, [id, selectedDate, navigate, retryTick]);
+
+    // Automatic 15s slot eligibility recalculation + midnight IST date rollover
+    React.useEffect(() => {
+        const revalidateSlots = () => {
+            const nowIst = getNowWithServerOffset(serverOffsetMs);
+            const todayIst = getIstDateString(nowIst);
+
+            setMinIstDate((prev) => (prev !== todayIst ? todayIst : prev));
+
+            if (selectedDate < todayIst) {
+                setSelectedDate(todayIst);
+                setSelectedSlots([]);
+                setSlotTimers({});
+                setSlotNotice('This time slot is no longer available for booking. Please select another slot.');
+                return;
+            }
+
+            setDynamicSlots((prevSlots) => {
+                let changed = false;
+                const nextSlots = prevSlots.map((slot) => {
+                    if (slot.status === 'booked' || slot.status === 'blocked') {
+                        return slot;
+                    }
+                    const timeStatus = classifyFrontendSlotTime(selectedDate, slot.time, nowIst);
+                    if (timeStatus !== slot.status) {
+                        changed = true;
+                        return { ...slot, status: timeStatus as SlotUiStatus };
+                    }
+                    return slot;
+                });
+                return changed ? nextSlots : prevSlots;
+            });
+
+            setSelectedSlots((prevSelected) => {
+                const invalid = prevSelected.filter(
+                    (slotTime) => classifyFrontendSlotTime(selectedDate, slotTime, nowIst) !== 'available'
+                );
+                if (invalid.length === 0) return prevSelected;
+
+                const invalidSet = new Set(invalid);
+                setSlotTimers((timers) => {
+                    const next = { ...timers };
+                    invalid.forEach((s) => delete next[s]);
+                    return next;
+                });
+                setSlotNotice('This time slot is no longer available for booking. Please select another slot.');
+                return prevSelected.filter((s) => !invalidSet.has(s));
+            });
+        };
+
+        const interval = setInterval(revalidateSlots, 15000);
+        return () => clearInterval(interval);
+    }, [selectedDate, serverOffsetMs]);
+
+    // Re-sync with backend server time & availability periodically (60s) and when tab regains focus
+    React.useEffect(() => {
+        const refreshOnActive = () => {
+            if (!document.hidden) {
+                setRetryTick((prev) => prev + 1);
+            }
+        };
+        const syncInterval = setInterval(refreshOnActive, 60000);
+        window.addEventListener('focus', refreshOnActive);
+        document.addEventListener('visibilitychange', refreshOnActive);
+        return () => {
+            clearInterval(syncInterval);
+            window.removeEventListener('focus', refreshOnActive);
+            document.removeEventListener('visibilitychange', refreshOnActive);
+        };
+    }, []);
 
     // Countdown logic: Decrease all active timers every second
     React.useEffect(() => {
@@ -277,9 +378,14 @@ const TurfDetail: React.FC = () => {
 
     const toggleSlot = (slotTime: string) => {
         const slotInfo = dynamicSlots.find(slot => slot.time === slotTime);
-        if (slotInfo && slotInfo.status !== 'available') {
+        if (!slotInfo || slotInfo.status !== 'available') {
             return;
         }
+        if (classifyFrontendSlotTime(selectedDate, slotTime, getNowWithServerOffset(serverOffsetMs)) !== 'available') {
+            setSlotNotice('This time slot is no longer available for booking. Please select another slot.');
+            return;
+        }
+        setSlotNotice(null);
 
         if (bogoOffer?.hasBogo && !selectedSlots.includes(slotTime) && selectedSlots.length >= 2) {
             alert("Buy 1 Get 1 offer allows selecting 1 paid slot + 1 free slot (total 2 slots). Deselect a slot to pick another.");
@@ -347,7 +453,20 @@ const TurfDetail: React.FC = () => {
     const calculateSelectedTotal = () => Math.max(0, rawSelectedTotal - freeSlotPrice - totalPercentageDiscount);
 
     const handleBook = () => {
-        if (selectedSlots.length > 0) {
+        if (selectedSlots.length === 0) return;
+
+        const nowIst = getNowWithServerOffset(serverOffsetMs);
+        const validSlots = selectedSlots.filter(
+            (slotTime) => classifyFrontendSlotTime(selectedDate, slotTime, nowIst) === 'available'
+        );
+
+        if (validSlots.length !== selectedSlots.length) {
+            setSelectedSlots(validSlots);
+            setSlotNotice('This time slot is no longer available for booking. Please select another slot.');
+            return;
+        }
+
+        if (validSlots.length > 0) {
             if (!currentUser) {
                 setIsAuthModalOpen(true);
                 return;
@@ -379,7 +498,7 @@ const TurfDetail: React.FC = () => {
 
         setSubmittingReview(true);
         try {
-            const res = await fetch(`http://localhost:5000/api/turfs/${id}/reviews`, {
+            const res = await fetch(apiUrl(`/api/turfs/${encodeURIComponent(ANT_TURF_ID)}/reviews`), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -420,8 +539,39 @@ const TurfDetail: React.FC = () => {
             </button>
 
             {loading ? (
-                <div className="flex justify-center py-20 text-text-secondary">Loading...</div>
-            ) : turf && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 animate-pulse">
+                    <div className="lg:col-span-2 space-y-6">
+                        <div className="h-[400px] md:h-[500px] rounded-[16px] bg-gray-200" />
+                        <div className="h-10 w-1/2 bg-gray-200 rounded-xl" />
+                        <div className="h-4 w-2/3 bg-gray-100 rounded" />
+                        <div className="h-32 w-full bg-gray-100 rounded-2xl" />
+                    </div>
+                    <div className="h-[520px] rounded-[16px] bg-gray-200" />
+                </div>
+            ) : !turf ? (
+                <div className="bg-white rounded-[24px] p-12 text-center shadow-[0_10px_25px_rgba(0,0,0,0.08)] border border-gray-100 max-w-xl mx-auto">
+                    <AlertCircle size={44} className="mx-auto text-red-500 mb-3" />
+                    <h2 className="text-2xl font-black italic text-text-heading mb-2">Unable to Load Turf Details</h2>
+                    <p className="text-text-secondary font-bold text-sm mb-6">
+                        We are temporarily unable to load {BRAND_NAME} details. Please try again shortly.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                        <button
+                            onClick={() => setRetryTick((prev) => prev + 1)}
+                            className="inline-flex items-center px-6 py-3 bg-primary hover:bg-primary-dark text-black font-black rounded-2xl text-sm transition-all"
+                        >
+                            <RefreshCw size={16} className="mr-2" />
+                            Try Again
+                        </button>
+                        <button
+                            onClick={() => navigate('/')}
+                            className="px-6 py-3 border border-gray-200 hover:border-primary text-text-heading font-black rounded-2xl text-sm transition-all"
+                        >
+                            {t.goBackHome}
+                        </button>
+                    </div>
+                </div>
+            ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
                     {/* Left Content - Images & Info */}
                     <div className="lg:col-span-2 space-y-8">
@@ -627,11 +777,29 @@ const TurfDetail: React.FC = () => {
                                 <input
                                     type="date"
                                     value={selectedDate}
-                                    onChange={(e) => setSelectedDate(e.target.value)}
-                                    min={today}
+                                    onChange={(e) => {
+                                        const nextDate = e.target.value;
+                                        if (!nextDate || nextDate < minIstDate) {
+                                            setSelectedDate(minIstDate);
+                                            setSlotNotice('Past dates cannot be selected. Showing today\'s available slots.');
+                                        } else {
+                                            setSelectedDate(nextDate);
+                                            setSlotNotice(null);
+                                        }
+                                        setSelectedSlots([]);
+                                        setSlotTimers({});
+                                    }}
+                                    min={minIstDate}
                                     className="w-full bg-white border border-gray-100 rounded-[12px] px-6 py-4 text-text-primary focus:border-primary outline-none transition-colors font-bold shadow-sm"
                                 />
                             </div>
+
+                            {slotNotice && (
+                                <div className="mb-6 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-start space-x-2">
+                                    <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-600" />
+                                    <span>{slotNotice}</span>
+                                </div>
+                            )}
 
                             {/* Slot Selection */}
                             <div className="space-y-4 mb-8">
@@ -640,8 +808,9 @@ const TurfDetail: React.FC = () => {
                                     {t.selectSlot}
                                 </label>
                                 <div className="grid grid-cols-1 gap-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                                    {dynamicSlots.map((slot: { time: string; status: string }, idx: number) => {
-                                        const isSelected = selectedSlots.includes(slot.time);
+                                    {dynamicSlots.map((slot: { time: string; status: SlotUiStatus }, idx: number) => {
+                                        const isDisabled = slot.status !== 'available';
+                                        const isSelected = !isDisabled && selectedSlots.includes(slot.time);
                                         const isFreeSlot = isBogoActive && slot.time === freeSlot;
                                         const pctDiscount = getSlotDiscount(slot.time);
                                         const isPercentageDiscounted = !isBogoActive && pctDiscount > 0;
@@ -650,22 +819,27 @@ const TurfDetail: React.FC = () => {
                                         return (
                                             <button
                                                 key={idx}
-                                                disabled={slot.status === 'booked' || slot.status === 'blocked'}
+                                                type="button"
+                                                disabled={isDisabled}
+                                                tabIndex={isDisabled ? -1 : 0}
+                                                aria-disabled={isDisabled}
                                                 onClick={() => toggleSlot(slot.time)}
                                                 className={`w-full px-6 py-4 rounded-xl text-sm font-bold border transition-all flex justify-between items-center group relative overflow-hidden ${slot.status === 'booked'
                                                     ? 'bg-slate-800 border-slate-700 text-slate-400 cursor-not-allowed line-through opacity-70'
                                                     : slot.status === 'blocked'
                                                         ? 'bg-rose-50 border-rose-200 text-rose-700 cursor-not-allowed line-through opacity-90'
-                                                        : isSelected
-                                                            ? isFreeSlot
-                                                                ? 'bg-emerald-500 border-emerald-500 text-white shadow-md'
-                                                                : 'bg-primary border-primary text-black'
-                                                            : 'bg-white border-gray-100 text-text-primary hover:border-primary/50 shadow-sm mb-1'
+                                                        : slot.status === 'expired' || slot.status === 'started'
+                                                            ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed opacity-75'
+                                                            : isSelected
+                                                                ? isFreeSlot
+                                                                    ? 'bg-emerald-500 border-emerald-500 text-white shadow-md'
+                                                                    : 'bg-primary border-primary text-black'
+                                                                : 'bg-white border-gray-100 text-text-primary hover:border-primary/50 shadow-sm mb-1'
                                                     }`}
                                             >
                                                 <div className="flex flex-col items-start text-left">
-                                                    <span className="text-sm font-bold">{slot.time}</span>
-                                                    {slot.status === 'available' && (
+                                                    <span className={`text-sm font-bold ${slot.status === 'expired' || slot.status === 'started' ? 'line-through' : ''}`}>{slot.time}</span>
+                                                    {slot.status === 'available' ? (
                                                         <span className={`text-xs mt-0.5 font-extrabold ${isFreeSlot ? 'text-white' : isSelected ? 'text-black/70' : 'text-primary'}`}>
                                                             {isFreeSlot ? (
                                                                 'FREE (BOGO Offer)'
@@ -677,6 +851,16 @@ const TurfDetail: React.FC = () => {
                                                             ) : (
                                                                 `₹${getSlotPrice(slot.time)}`
                                                             )}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[11px] mt-0.5 font-bold uppercase tracking-wider">
+                                                            {slot.status === 'booked'
+                                                                ? 'Booked'
+                                                                : slot.status === 'blocked'
+                                                                    ? 'Unavailable'
+                                                                    : slot.status === 'started'
+                                                                        ? 'Already Started'
+                                                                        : 'Expired'}
                                                         </span>
                                                     )}
                                                 </div>
