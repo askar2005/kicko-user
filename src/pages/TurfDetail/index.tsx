@@ -88,7 +88,10 @@ const TurfDetail: React.FC = () => {
                         turfData = await turfRes.json();
                     }
                 } catch (e) {
-                    console.error("Backend not running or turf not found");
+                    console.error("Backend not running or turf not found", e);
+                    setTurf(null);
+                    setLoading(false);
+                    return;
                 }
 
                 if (turfData) {
@@ -331,14 +334,21 @@ const TurfDetail: React.FC = () => {
         return () => clearInterval(interval);
     }, [selectedDate, serverOffsetMs]);
 
-    // Re-sync with backend server time & availability periodically (60s) and when tab regains focus
+    // Re-sync with backend server time & availability periodically (60s) and when tab regains focus (30s cooldown)
+    const lastSyncRef = React.useRef<number>(Date.now());
     React.useEffect(() => {
         const refreshOnActive = () => {
+            if (document.hidden) return;
+            if (Date.now() - lastSyncRef.current < 30000) return;
+            lastSyncRef.current = Date.now();
+            setRetryTick((prev) => prev + 1);
+        };
+        const syncInterval = setInterval(() => {
             if (!document.hidden) {
+                lastSyncRef.current = Date.now();
                 setRetryTick((prev) => prev + 1);
             }
-        };
-        const syncInterval = setInterval(refreshOnActive, 60000);
+        }, 60000);
         window.addEventListener('focus', refreshOnActive);
         document.addEventListener('visibilitychange', refreshOnActive);
         return () => {

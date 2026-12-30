@@ -18,6 +18,8 @@ interface TurfOverview {
     startingPrice?: number | null;
     operatingHours?: string | null;
     image: string;
+    heroBackgroundImageUrl?: string | null;
+    heroBackgroundUpdatedAt?: string | null;
     ratingAvg?: number | null;
     reviewCount: number;
 }
@@ -80,6 +82,18 @@ const mapSingleTurf = (turf: any): TurfOverview => {
         ? Number((reviews.reduce((sum: number, r: any) => sum + Number(r.rating || 0), 0) / reviewCount).toFixed(1))
         : null;
 
+    const heroBackgroundImageUrl = turf.heroBackgroundImageUrl
+        ? (() => {
+            const resolved = turf.heroBackgroundImageUrl.startsWith('/uploads')
+                ? resolveUploadUrl(turf.heroBackgroundImageUrl)
+                : turf.heroBackgroundImageUrl;
+            const ver = turf.heroBackgroundUpdatedAt
+                ? new Date(turf.heroBackgroundUpdatedAt).getTime()
+                : '';
+            return ver ? `${resolved}${resolved.includes('?') ? '&' : '?'}v=${ver}` : resolved;
+        })()
+        : null;
+
     return {
         id: turf.id,
         name: turf.name || BRAND_NAME,
@@ -94,6 +108,8 @@ const mapSingleTurf = (turf: any): TurfOverview => {
         startingPrice: parseStartingPrice(turf),
         operatingHours: parseOperatingHours(turf.activeSlots),
         image: imageUrl,
+        heroBackgroundImageUrl,
+        heroBackgroundUpdatedAt: turf.heroBackgroundUpdatedAt || null,
         ratingAvg,
         reviewCount,
     };
@@ -105,6 +121,7 @@ const Home: React.FC = () => {
     const [turf, setTurf] = React.useState<TurfOverview | null>(null);
     const [loading, setLoading] = React.useState<boolean>(true);
     const [error, setError] = React.useState<boolean>(false);
+    const [heroImageFailed, setHeroImageFailed] = React.useState<boolean>(false);
 
     const fetchConfiguredTurf = React.useCallback(async () => {
         if (!ANT_TURF_ID) {
@@ -129,6 +146,7 @@ const Home: React.FC = () => {
                 throw new Error('Turf is currently unavailable');
             }
             setTurf(mapSingleTurf(data));
+            setHeroImageFailed(false);
         } catch (err) {
             console.error('[ANT Turf] Error fetching turf details:', err);
             setError(true);
@@ -138,21 +156,25 @@ const Home: React.FC = () => {
         }
     }, []);
 
+    const lastFetchRef = React.useRef<number>(0);
+
     React.useEffect(() => {
+        lastFetchRef.current = Date.now();
         fetchConfiguredTurf();
 
-        const handleVisibilityChange = () => {
-            if (!document.hidden) {
-                fetchConfiguredTurf();
-            }
+        const refreshIfStale = () => {
+            if (document.hidden) return;
+            if (Date.now() - lastFetchRef.current < 30000) return;
+            lastFetchRef.current = Date.now();
+            fetchConfiguredTurf();
         };
 
-        window.addEventListener('focus', fetchConfiguredTurf);
-        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('focus', refreshIfStale);
+        document.addEventListener('visibilitychange', refreshIfStale);
 
         return () => {
-            window.removeEventListener('focus', fetchConfiguredTurf);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            window.removeEventListener('focus', refreshIfStale);
+            document.removeEventListener('visibilitychange', refreshIfStale);
         };
     }, [fetchConfiguredTurf]);
 
@@ -170,25 +192,30 @@ const Home: React.FC = () => {
         ? turf.sportType.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
 
+    const hasPublishedHeroBg = Boolean(turf?.heroBackgroundImageUrl && !heroImageFailed);
+
     return (
         <div className="pb-20">
             {/* Hero Section */}
-            <section className="relative min-h-screen py-24 flex items-center justify-center overflow-hidden">
-                <div className="absolute inset-0 z-0">
-                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/50 to-white z-10" />
-                    <img
-                        src={turf?.image || 'https://images.unsplash.com/photo-1529900948633-14664539659a?w=1600&auto=format&fit=crop'}
-                        className="w-full h-full object-cover scale-105 animate-pulse-slow"
-                        alt={turf?.name || BRAND_NAME}
-                    />
-                </div>
+            <section className={`relative min-h-screen py-24 flex items-center justify-center overflow-hidden ${hasPublishedHeroBg ? 'bg-slate-950' : 'bg-white'}`}>
+                {hasPublishedHeroBg && turf?.heroBackgroundImageUrl && (
+                    <div className="absolute inset-0 z-0">
+                        <img
+                            src={turf.heroBackgroundImageUrl}
+                            onError={() => setHeroImageFailed(true)}
+                            className="w-full h-full object-cover object-center"
+                            alt={`${turf.name || BRAND_NAME} Hero`}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/65 z-10" />
+                    </div>
+                )}
 
                 <div className="relative z-20 max-w-7xl mx-auto px-4 text-center">
-                    <h1 className="text-5xl md:text-8xl font-black mb-6 tracking-tighter italic animate-fade-in-up delay-100 text-text-heading mt-10">
-                        {t.heroTitleStart}<span className="text-primary italic">{t.heroTitleHighlight}</span>{t.heroTitleEnd}
+                    <h1 className={`text-5xl md:text-8xl font-black mb-6 tracking-tighter italic animate-fade-in-up delay-100 mt-10 ${hasPublishedHeroBg ? 'text-white drop-shadow-sm' : 'text-text-heading'}`}>
+                        {t.heroTitleStart}<span className={hasPublishedHeroBg ? 'text-emerald-400 italic' : 'text-primary italic'}>{t.heroTitleHighlight}</span>{t.heroTitleEnd}
                     </h1>
 
-                    <p className="text-xl text-text-secondary max-w-2xl mx-auto mb-10 animate-fade-in-up delay-200 font-bold">
+                    <p className={`text-xl max-w-2xl mx-auto mb-10 animate-fade-in-up delay-200 font-bold ${hasPublishedHeroBg ? 'text-gray-100' : 'text-text-secondary'}`}>
                         {t.heroSubtitle}
                     </p>
 
