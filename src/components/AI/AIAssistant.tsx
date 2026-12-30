@@ -17,23 +17,32 @@ const AIAssistant: React.FC = () => {
     const [inputText, setInputText] = useState('');
     const [turf, setTurf] = useState<any | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const hasFetchedTurfRef = useRef(false);
     const shouldHideAssistant = ['/checkout', '/payment-options', '/payment-success'].includes(location.pathname);
 
     useEffect(() => {
-        if (!ANT_TURF_ID) return;
+        if (!isOpen || !ANT_TURF_ID || hasFetchedTurfRef.current) return;
+        hasFetchedTurfRef.current = true;
+        const controller = new AbortController();
         const fetchTurf = async () => {
             try {
-                const res = await fetch(`${API_BASE_URL}/api/turfs/${ANT_TURF_ID}`);
+                const res = await fetch(`${API_BASE_URL}/api/turfs/${ANT_TURF_ID}`, {
+                    signal: controller.signal,
+                });
                 if (res.ok) {
                     const data = await res.json();
                     setTurf(data);
                 }
-            } catch (e) {
-                console.error('Assistant could not fetch turf details', e);
+            } catch (e: any) {
+                if (e?.name !== 'AbortError') {
+                    console.error('Assistant could not fetch turf details', e);
+                    hasFetchedTurfRef.current = false;
+                }
             }
         };
         fetchTurf();
-    }, []);
+        return () => controller.abort();
+    }, [isOpen]);
 
     useEffect(() => {
         if (isOpen && messages.length === 0) {

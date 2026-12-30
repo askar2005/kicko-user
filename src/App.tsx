@@ -1,7 +1,9 @@
+import { lazy, Suspense } from "react";
 import { LanguageProvider } from "./context/LanguageContext";
 import AppRoutes from "./routes";
-import AIAssistant from "./components/AI/AIAssistant";
 import "./index.css";
+
+const AIAssistant = lazy(() => import("./components/AI/AIAssistant"));
 
 function App() {
   return (
@@ -11,7 +13,9 @@ function App() {
       </div>
 
       {/* AI Chatbot */}
-      <AIAssistant />
+      <Suspense fallback={null}>
+        <AIAssistant />
+      </Suspense>
     </LanguageProvider>
   );
 }
