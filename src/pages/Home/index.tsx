@@ -194,6 +194,14 @@ const Home: React.FC = () => {
 
     const hasPublishedHeroBg = Boolean(turf?.heroBackgroundImageUrl && !heroImageFailed);
 
+    React.useEffect(() => {
+        window.dispatchEvent(
+            new CustomEvent('ant-turf-hero-state', {
+                detail: { hasHeroBackground: hasPublishedHeroBg },
+            })
+        );
+    }, [hasPublishedHeroBg]);
+
     return (
         <div className="pb-20">
             {/* Hero Section */}

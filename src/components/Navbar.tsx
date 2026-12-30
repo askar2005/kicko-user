@@ -18,12 +18,14 @@ const Navbar: React.FC = () => {
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [user, setUser] = useState<any>(null);
     const [hasLiveAvailability, setHasLiveAvailability] = useState<boolean>(false);
+    const [hasHeroBackground, setHasHeroBackground] = useState<boolean>(false);
     const location = useLocation();
     const navigate = useNavigate();
 
     useEffect(() => {
         if (!ANT_TURF_ID) {
             setHasLiveAvailability(false);
+            setHasHeroBackground(false);
             return;
         }
         let cancelled = false;
@@ -37,6 +39,7 @@ const Navbar: React.FC = () => {
                 if (cancelled) return;
                 if (!turfRes.ok || !availRes.ok) {
                     setHasLiveAvailability(false);
+                    setHasHeroBackground(false);
                     return;
                 }
                 const turfData = await turfRes.json();
@@ -45,13 +48,29 @@ const Navbar: React.FC = () => {
                     ? availData.slotStates.filter((s: any) => s.state === 'OPEN').length
                     : 0;
                 setHasLiveAvailability(turfData?.status === 'APPROVED' && openCount > 0);
+                setHasHeroBackground(Boolean(turfData?.heroBackgroundImageUrl));
             } catch {
-                if (!cancelled) setHasLiveAvailability(false);
+                if (!cancelled) {
+                    setHasLiveAvailability(false);
+                    setHasHeroBackground(false);
+                }
             }
         };
         checkLiveAvailability();
-        return () => { cancelled = true; };
-    }, []);
+
+        const handleHeroState = (event: Event) => {
+            const detail = (event as CustomEvent<{ hasHeroBackground?: boolean }>).detail;
+            if (typeof detail?.hasHeroBackground === 'boolean') {
+                setHasHeroBackground(detail.hasHeroBackground);
+            }
+        };
+        window.addEventListener('ant-turf-hero-state', handleHeroState);
+
+        return () => {
+            cancelled = true;
+            window.removeEventListener('ant-turf-hero-state', handleHeroState);
+        };
+    }, [location.pathname]);
 
     useEffect(() => {
         const syncUser = () => {
@@ -100,6 +119,7 @@ const Navbar: React.FC = () => {
     ];
 
     const isActive = (path: string) => location.pathname === path;
+    const isHeroOverlayActive = location.pathname === '/' && hasHeroBackground && !isScrolled;
 
     return (
         <nav className={cn(
@@ -109,12 +129,27 @@ const Navbar: React.FC = () => {
             <div className="max-w-7xl mx-auto flex items-center justify-between">
                 {/* Logo and Badge */}
                 <div className="flex items-center space-x-6">
-                    <Link to="/" className="text-2xl font-black text-primary tracking-tighter italic">
+                    <Link
+                        to="/"
+                        className={cn(
+                            "text-2xl font-black tracking-tighter italic transition-colors",
+                            isHeroOverlayActive
+                                ? "text-[#34D399] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]"
+                                : "text-primary"
+                        )}
+                    >
                         {BRAND_NAME}
                     </Link>
                     {hasLiveAvailability && (
-                        <div className="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-text-heading">
-                            <span className="w-2 h-2 bg-primary rounded-full animate-ping" />
+                        <div
+                            className={cn(
+                                "hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full border transition-colors",
+                                isHeroOverlayActive
+                                    ? "bg-white/10 border-white/25 text-[#FFFFFF] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]"
+                                    : "bg-primary/10 border-primary/20 text-text-heading"
+                            )}
+                        >
+                            <span className={cn("w-2 h-2 rounded-full animate-ping", isHeroOverlayActive ? "bg-[#34D399]" : "bg-primary")} />
                             <span className="text-xs font-bold tracking-widest uppercase italic">{t.liveBooking}</span>
                         </div>
                     )}
@@ -127,40 +162,87 @@ const Navbar: React.FC = () => {
                             key={link.path}
                             to={link.path}
                             className={cn(
-                                "text-sm font-bold transition-colors hover:text-primary",
-                                isActive(link.path) ? "text-primary" : "text-text-primary"
+                                "text-sm font-bold transition-colors",
+                                isHeroOverlayActive
+                                    ? cn(
+                                        "hover:text-[#34D399] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]",
+                                        isActive(link.path) ? "text-[#34D399]" : "text-[#FFFFFF]"
+                                    )
+                                    : cn(
+                                        "hover:text-primary",
+                                        isActive(link.path) ? "text-primary" : "text-text-primary"
+                                    )
                             )}
                         >
                             {link.name}
                         </Link>
                     ))}
-                    <div className="flex items-center space-x-5 pl-4 border-l border-gray-200">
+                    <div className={cn("flex items-center space-x-5 pl-4 border-l", isHeroOverlayActive ? "border-white/25" : "border-gray-200")}>
                         {user ? (
                             <>
-                                <span className="text-sm font-bold text-text-primary mr-2 hidden md:block">
+                                <span
+                                    className={cn(
+                                        "text-sm font-bold mr-2 hidden md:block transition-colors",
+                                        isHeroOverlayActive
+                                            ? "text-[#FFFFFF] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]"
+                                            : "text-text-primary"
+                                    )}
+                                >
                                     Hi, {user.name.split(' ')[0]}
                                 </span>
-                                <Link to="/notifications" className="text-text-heading hover:text-primary relative group">
+                                <Link
+                                    to="/notifications"
+                                    className={cn(
+                                        "relative group transition-colors",
+                                        isHeroOverlayActive
+                                            ? "text-[#FFFFFF] hover:text-[#34D399] drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+                                            : "text-text-heading hover:text-primary"
+                                    )}
+                                >
                                     <Bell size={20} />
-                                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full border-2 border-white" />
+                                    <span className={cn("absolute -top-1 -right-1 w-2 h-2 rounded-full border-2", isHeroOverlayActive ? "bg-[#34D399] border-black/40" : "bg-primary border-white")} />
                                 </Link>
-                                <Link to="/settings" className="text-text-heading hover:text-primary relative group" title="Settings">
+                                <Link
+                                    to="/settings"
+                                    className={cn(
+                                        "relative group transition-colors",
+                                        isHeroOverlayActive
+                                            ? "text-[#FFFFFF] hover:text-[#34D399] drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+                                            : "text-text-heading hover:text-primary"
+                                    )}
+                                    title="Settings"
+                                >
                                     <SettingsIcon size={20} />
                                 </Link>
-                                <button 
-                                    onClick={handleLogout} 
+                                <button
+                                    onClick={handleLogout}
                                     title="Logout"
-                                    className="flex items-center space-x-2 text-text-primary hover:text-red-500 group"
+                                    className={cn(
+                                        "flex items-center space-x-2 group transition-colors",
+                                        isHeroOverlayActive
+                                            ? "text-[#F87171] hover:text-[#FCA5A5] drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+                                            : "text-text-primary hover:text-red-500"
+                                    )}
                                 >
-                                    <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center border border-red-500/20 group-hover:border-red-500/40 transition-colors">
-                                        <LogOut size={16} className="text-red-500" />
+                                    <div
+                                        className={cn(
+                                            "w-8 h-8 rounded-full flex items-center justify-center border transition-colors",
+                                            isHeroOverlayActive
+                                                ? "bg-red-500/20 border-red-400/40 group-hover:border-red-300/70"
+                                                : "bg-red-500/10 border-red-500/20 group-hover:border-red-500/40"
+                                        )}
+                                    >
+                                        <LogOut size={16} className={isHeroOverlayActive ? "text-[#F87171]" : "text-red-500"} />
                                     </div>
                                 </button>
                             </>
                         ) : (
                             <button
                                 onClick={() => setIsAuthModalOpen(true)}
-                                className="text-sm font-black text-black bg-primary px-5 py-2 rounded-full hover:bg-primary-dark transition-colors shadow-sm"
+                                className={cn(
+                                    "text-sm font-black bg-primary px-5 py-2 rounded-full hover:bg-primary-dark transition-colors shadow-sm",
+                                    isHeroOverlayActive ? "text-[#FFFFFF]" : "text-black"
+                                )}
                             >
                                 Sign In
                             </button>
@@ -169,7 +251,12 @@ const Navbar: React.FC = () => {
                 </div>
                 {/* Mobile Toggle */}
                 <button
-                    className="md:hidden text-text-heading min-h-[44px] min-w-[44px] flex items-center justify-center"
+                    className={cn(
+                        "md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors",
+                        isHeroOverlayActive
+                            ? "text-[#FFFFFF] drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+                            : "text-text-heading"
+                    )}
                     onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 >
                     {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
