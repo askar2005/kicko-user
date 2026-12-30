@@ -118,14 +118,14 @@ const AIAssistant: React.FC = () => {
     }
 
     return (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
             {!isOpen && (
                 <button
                     onClick={() => setIsOpen(true)}
-                    className="w-16 h-16 bg-primary text-black rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all group border-4 border-white"
+                    className="w-14 h-14 sm:w-16 sm:h-16 bg-primary text-black rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all group border-4 border-white"
                     title={`Chat with ${BRAND_NAME} Support`}
                 >
-                    <MessageSquare size={28} className="group-hover:rotate-12 transition-transform" />
+                    <MessageSquare size={26} className="group-hover:rotate-12 transition-transform" />
                     <span className="absolute -top-1 -right-1 w-4 h-4 bg-black rounded-full flex items-center justify-center">
                         <Sparkles size={10} className="text-primary animate-pulse" />
                     </span>
@@ -133,7 +133,7 @@ const AIAssistant: React.FC = () => {
             )}
 
             {isOpen && (
-                <div className="w-80 md:w-96 h-[500px] bg-white rounded-[24px] shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-fade-in-up">
+                <div className="w-[calc(100vw-2rem)] sm:w-96 h-[min(500px,75svh)] bg-white rounded-[24px] shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-fade-in-up">
                     <div className="bg-primary p-5 flex items-center justify-between border-b border-primary-dark/10">
                         <div className="flex items-center space-x-3">
                             <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center">

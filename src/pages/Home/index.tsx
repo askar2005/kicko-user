@@ -226,7 +226,7 @@ const Home: React.FC = () => {
     return (
         <div className="pb-20">
             {/* Hero Section */}
-            <section className={`relative min-h-screen py-24 flex items-center justify-center overflow-hidden ${hasPublishedHeroBg ? 'bg-slate-950' : 'bg-white'}`}>
+            <section className={`relative min-h-[85svh] md:min-h-screen py-24 flex items-center justify-center overflow-hidden ${hasPublishedHeroBg ? 'bg-slate-950' : 'bg-white'}`}>
                 {hasPublishedHeroBg && turf?.heroBackgroundImageUrl && (
                     <div className="absolute inset-0 z-0">
                         <img
@@ -239,12 +239,12 @@ const Home: React.FC = () => {
                     </div>
                 )}
 
-                <div className="relative z-20 max-w-7xl mx-auto px-4 text-center">
-                    <h1 className={`text-5xl md:text-8xl font-black mb-6 tracking-tighter italic animate-fade-in-up delay-100 mt-10 ${hasPublishedHeroBg ? 'text-white drop-shadow-sm' : 'text-text-heading'}`}>
+                <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 text-center">
+                    <h1 className={`text-[clamp(2.35rem,8vw,6rem)] leading-[0.98] font-black mb-5 sm:mb-6 tracking-tighter italic animate-fade-in-up delay-100 mt-10 ${hasPublishedHeroBg ? 'text-white drop-shadow-sm' : 'text-text-heading'}`}>
                         {t.heroTitleStart}<span className={hasPublishedHeroBg ? 'text-emerald-400 italic' : 'text-primary italic'}>{t.heroTitleHighlight}</span>{t.heroTitleEnd}
                     </h1>
 
-                    <p className={`text-xl max-w-2xl mx-auto mb-10 animate-fade-in-up delay-200 font-bold ${hasPublishedHeroBg ? 'text-gray-100' : 'text-text-secondary'}`}>
+                    <p className={`text-base sm:text-xl max-w-2xl mx-auto mb-8 sm:mb-10 animate-fade-in-up delay-200 font-bold ${hasPublishedHeroBg ? 'text-gray-100' : 'text-text-secondary'}`}>
                         {t.heroSubtitle}
                     </p>
 
