@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MessageSquare, X, Send, Bot, Sparkles } from 'lucide-react';
+import { MessageSquare, X, Send, Bot, Sparkles, Phone } from 'lucide-react';
 import { ANT_TURF_ID, API_BASE_URL, BRAND_NAME } from '../../lib/turfConfig';
 
 interface Message {
@@ -127,18 +127,28 @@ const AIAssistant: React.FC = () => {
     }
 
     return (
-        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-center gap-3">
             {!isOpen && (
-                <button
-                    onClick={() => setIsOpen(true)}
-                    className="w-14 h-14 sm:w-16 sm:h-16 bg-primary text-black rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all group border-4 border-white"
-                    title={`Chat with ${BRAND_NAME} Support`}
-                >
-                    <MessageSquare size={26} className="group-hover:rotate-12 transition-transform" />
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-black rounded-full flex items-center justify-center">
-                        <Sparkles size={10} className="text-primary animate-pulse" />
-                    </span>
-                </button>
+                <>
+                    <a
+                        href="tel:+919003308822"
+                        aria-label={`Call ${BRAND_NAME} at 9003308822`}
+                        title="Call 9003308822"
+                        className="w-12 h-12 sm:w-14 sm:h-14 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all border-4 border-white"
+                    >
+                        <Phone size={20} />
+                    </a>
+                    <button
+                        onClick={() => setIsOpen(true)}
+                        className="relative w-14 h-14 sm:w-16 sm:h-16 bg-primary text-black rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all group border-4 border-white"
+                        title={`Chat with ${BRAND_NAME} Support`}
+                    >
+                        <MessageSquare size={26} className="group-hover:rotate-12 transition-transform" />
+                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-black rounded-full flex items-center justify-center">
+                            <Sparkles size={10} className="text-primary animate-pulse" />
+                        </span>
+                    </button>
+                </>
             )}
 
             {isOpen && (
