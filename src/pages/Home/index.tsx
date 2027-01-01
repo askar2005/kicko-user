@@ -206,12 +206,8 @@ const Home: React.FC = () => {
         : fullAddress
             ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`
             : null;
-    const amenitiesList = turf?.amenities
-        ? turf.amenities.split(',').map((a) => a.trim()).filter(Boolean)
-        : [];
-    const sportsList = turf?.sportType
-        ? turf.sportType.split(',').map((s) => s.trim()).filter(Boolean)
-        : [];
+    const amenitiesList = ['Water', 'Parking', 'Restrooms', 'Waiting Area'];
+    const sportsList = ['Cricket', 'Football'];
 
     const hasPublishedHeroBg = Boolean(turf?.heroBackgroundImageUrl && !heroImageFailed);
 
@@ -382,12 +378,10 @@ const Home: React.FC = () => {
                                     </div>
                                 )}
 
-                                {turf.operatingHours && (
-                                    <div className="flex items-center space-x-2.5 text-sm font-bold text-text-primary">
-                                        <Clock size={18} className="text-primary shrink-0" />
-                                        <span>Operating Hours: {turf.operatingHours}</span>
-                                    </div>
-                                )}
+                                <div className="flex items-center space-x-2.5 text-sm font-bold text-text-primary">
+                                    <Clock size={18} className="text-primary shrink-0" />
+                                    <span>Operating Hours: 24/7</span>
+                                </div>
 
                                 {sportsList.length > 0 && (
                                     <div className="pt-2">
