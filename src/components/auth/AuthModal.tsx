@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Mail, Lock, User, ArrowRight } from 'lucide-react';
+import { X, Mail, Lock, User, Phone, ArrowRight } from 'lucide-react';
 import { apiUrl, BRAND_NAME } from '../../lib/turfConfig';
 
 interface AuthModalProps {
@@ -12,6 +12,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
     const [isLogin, setIsLogin] = useState(true);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
+    const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -45,18 +46,35 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
                 onSuccess(data);
                 onClose();
             } else {
-                // Register: Send OTP
-                const res = await fetch(apiUrl('/api/auth/send-otp'), {
+                // Validate Indian mobile number
+                const digits = phone.replace(/\D/g, '');
+                const national = digits.length === 12 && digits.startsWith('91')
+                    ? digits.slice(2)
+                    : digits.length === 11 && digits.startsWith('0')
+                        ? digits.slice(1)
+                        : digits;
+                if (!/^[6-9]\d{9}$/.test(national)) {
+                    throw new Error('Please enter a valid 10-digit Indian mobile number.');
+                }
+
+                // Direct account registration (no Brevo email OTP)
+                const normalizedPhone = `+91${national}`;
+                const regRes = await fetch(apiUrl('/api/auth/register'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, name }),
+                    body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: normalizedPhone, password }),
                 });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    throw new Error(res.status >= 500 ? 'Unable to send the verification code. Please try again.' : (data.error || 'Unable to send the verification code. Please try again.'));
+                const regData = await regRes.json().catch(() => ({}));
+                if (!regRes.ok) {
+                    if (regRes.status === 409) {
+                        throw new Error(regData.error || 'An account with this email already exists. Please login instead.');
+                    }
+                    throw new Error(regData.error || 'Registration failed. Please try again.');
                 }
-                setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
-                setOtpStep(true);
+
+                localStorage.setItem('kicko_user', JSON.stringify(regData));
+                onSuccess(regData);
+                onClose();
             }
         } catch (err: any) {
             console.error('[AuthModal] Submit error:', err);
@@ -79,10 +97,18 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
             const verifyData = await verifyRes.json();
             if (!verifyRes.ok) throw new Error(verifyData.error || 'Invalid OTP');
 
+            const digits = phone.replace(/\D/g, '');
+            const national = digits.length === 12 && digits.startsWith('91')
+                ? digits.slice(2)
+                : digits.length === 11 && digits.startsWith('0')
+                    ? digits.slice(1)
+                    : digits;
+            const normalizedPhone = `+91${national}`;
+
             const regRes = await fetch(apiUrl('/api/auth/register'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, email, password }),
+                body: JSON.stringify({ name, email, phone: normalizedPhone, password }),
             });
             const regData = await regRes.json();
             if (!regRes.ok) throw new Error(regData.error || 'Registration failed');
@@ -156,8 +182,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
+            <div className="bg-white rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl relative my-auto">
                 {/* Header */}
                 <div className="bg-primary p-6 text-center relative">
                     <button
@@ -371,6 +397,26 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
                                     />
                                 </div>
                             </div>
+
+                            {!isLogin && (
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-text-description uppercase tracking-widest">Phone Number</label>
+                                    <div className="relative flex items-center">
+                                        <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+                                        <span className="absolute left-11 top-1/2 -translate-y-1/2 text-sm font-black text-text-secondary select-none border-r border-gray-200 pr-2">+91</span>
+                                        <input
+                                            type="tel"
+                                            required
+                                            inputMode="numeric"
+                                            maxLength={10}
+                                            value={phone}
+                                            onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                                            placeholder="9876543210"
+                                            className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 pl-[5.5rem] pr-4 text-text-primary focus:border-primary focus:bg-white outline-none transition-all font-bold"
+                                        />
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="space-y-2">
                                 <div className="flex justify-between items-center">

@@ -59,6 +59,7 @@ const TurfDetail: React.FC = () => {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [bogoOffer, setBogoOffer] = useState<{ hasBogo: boolean; offer: any } | null>(null);
     const [slotDiscounts, setSlotDiscounts] = useState<any[]>([]);
+    const [slotPriceOverrides, setSlotPriceOverrides] = useState<Record<string, number>>({});
     const [retryTick, setRetryTick] = useState(0);
 
     React.useEffect(() => {
@@ -189,6 +190,7 @@ const TurfDetail: React.FC = () => {
                     bookedSlots: string[];
                     ownerBookedSlots: Array<{ slot: string; date?: string; releaseAt?: string }>;
                     slotStates: Array<{ slot: string; state: string; releaseAt?: string }>;
+                    slotPriceOverrides?: Record<string, number>;
                 } = {
                     activeSlots: [],
                     blockedSlots: [],
@@ -220,6 +222,12 @@ const TurfDetail: React.FC = () => {
                 const activeSlotsList = (turfData && turfData.activeSlots && turfData.activeSlots.length > 0)
                     ? turfData.activeSlots
                     : SLOT_TIMES;
+
+                if (availabilityData.slotPriceOverrides && typeof availabilityData.slotPriceOverrides === 'object') {
+                    setSlotPriceOverrides(availabilityData.slotPriceOverrides);
+                } else {
+                    setSlotPriceOverrides({});
+                }
 
                 const effectiveSlots = Array.isArray(availabilityData.activeSlots) && availabilityData.activeSlots.length > 0
                     ? availabilityData.activeSlots
@@ -437,8 +445,12 @@ const TurfDetail: React.FC = () => {
     const freeSlot = isBogoActive ? selectedSlots[1] : null;
 
     const getSlotPrice = (slotTime: string) => {
+        const normalized = normalizeSlotLabel(slotTime);
+        if (slotPriceOverrides[normalized] !== undefined && Number.isFinite(Number(slotPriceOverrides[normalized]))) {
+            return Number(slotPriceOverrides[normalized]);
+        }
         if (turf && turf.slotPrices) {
-            const price = turf.slotPrices[slotTime];
+            const price = turf.slotPrices[slotTime] ?? turf.slotPrices[normalized];
             if (price !== undefined) return Number(price);
         }
         return turf ? (turf.pricePerHour || turf.price || 1200) : 1200;
